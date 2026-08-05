@@ -213,12 +213,12 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
         .map { (_, listing) -> listing }
         .distinctUntilChanged()
         .map { listing ->
-            val browseMangaFilter = getBrowseMangaFilter(filterReadItems)
             Pager(PagingConfig(pageSize = 25)) {
                 // SY -->
                 createSourcePagingSource(listing.query ?: "", listing.filters)
                 // SY <--
             }.flow.map { pagingData ->
+                val browseMangaFilter = getBrowseMangaFilter(filterReadItems)
                 pagingData
                     .filter { /* SY --> */(manga)/* SY <-- */ -> browseMangaFilter.isVisible(manga) }
                     .map { /* SY --> */(manga, metadata)/* SY <-- */ ->
