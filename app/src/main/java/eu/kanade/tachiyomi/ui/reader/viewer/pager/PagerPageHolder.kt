@@ -193,14 +193,14 @@ class PagerPageHolder(
             val (source, isAnimated, background) = withContext(Dispatchers.Default) {
                 // SY -->
                 // A single page can still need rotating when it's wide
-                val source = if (viewer.config.dualPageSplit || (viewer.config.dualPageRotateToFit && buffer2 == null)) {
+                val source = if (viewer.simplePaged.dualPageSplit || (viewer.simplePaged.dualPageRotateToFit && buffer2 == null)) {
                     process(item.first, buffer)
                 } else {
                     mergePages(buffer, buffer2)
                 }
                 // SY <--
                 val isAnimated = ImageUtil.isAnimatedAndSupported(source)
-                val background = if (!isAnimated && viewer.config.automaticBackground) {
+                val background = if (!isAnimated && viewer.general.automaticBackground) {
                     ImageUtil.chooseBackground(context, source.peek().inputStream())
                 } else {
                     null
@@ -212,11 +212,11 @@ class PagerPageHolder(
                     source,
                     isAnimated,
                     Config(
-                        zoomDuration = viewer.config.doubleTapAnimDuration,
-                        minimumScaleType = viewer.config.imageScaleType,
-                        cropBorders = viewer.config.imageCropBorders,
-                        zoomStartPosition = viewer.config.imageZoomType,
-                        landscapeZoom = viewer.config.landscapeZoom,
+                        zoomDuration = viewer.general.doubleTapAnimDuration,
+                        minimumScaleType = viewer.paged.page.imageScaleType.value,
+                        cropBorders = viewer.paged.page.cropBorders,
+                        zoomStartPosition = viewer.imageZoomType,
+                        landscapeZoom = viewer.paged.page.landscapeZoom,
                     ),
                 )
                 if (!isAnimated) {
@@ -233,11 +233,11 @@ class PagerPageHolder(
     }
 
     private fun process(page: ReaderPage, imageSource: BufferedSource): BufferedSource {
-        if (viewer.config.dualPageRotateToFit) {
+        if (viewer.simplePaged.dualPageRotateToFit) {
             return rotateDualPage(imageSource)
         }
 
-        if (!viewer.config.dualPageSplit) {
+        if (!viewer.simplePaged.dualPageSplit) {
             return imageSource
         }
 
@@ -258,7 +258,7 @@ class PagerPageHolder(
     private fun rotateDualPage(imageSource: BufferedSource): BufferedSource {
         val isDoublePage = ImageUtil.isWideImage(imageSource)
         return if (isDoublePage) {
-            val rotation = if (viewer.config.dualPageRotateToFitInvert) -90f else 90f
+            val rotation = if (viewer.simplePaged.dualPageRotateToFitInvert) -90f else 90f
             ImageUtil.rotateImage(imageSource, rotation)
         } else {
             imageSource
@@ -336,7 +336,7 @@ class PagerPageHolder(
             !ImageUtil.isAnimatedAndSupported(imageSource) &&
             ImageUtil.isWideImage(imageSource) &&
             viewer.config.centerMarginType and PagerConfig.CenterMarginType.WIDE_PAGE_CENTER_MARGIN > 0 &&
-            !viewer.config.imageCropBorders
+            !viewer.paged.page.cropBorders
         ) {
             ImageUtil.addHorizontalCenterMargin(imageSource.inputStream(), height, context)
         } else {
@@ -355,7 +355,7 @@ class PagerPageHolder(
 
     private fun calculateCenterMargin(height: Int, height2: Int): Int {
         return if (viewer.config.centerMarginType and PagerConfig.CenterMarginType.DOUBLE_PAGE_CENTER_MARGIN > 0 &&
-            !viewer.config.imageCropBorders
+            !viewer.paged.page.cropBorders
         ) {
             96 / (this.height.coerceAtLeast(1) / max(height, height2).coerceAtLeast(1)).coerceAtLeast(1)
         } else {
@@ -393,7 +393,7 @@ class PagerPageHolder(
             else -> error("We should choose a side!")
         }
 
-        if (viewer.config.dualPageInvert) {
+        if (viewer.simplePaged.dualPageInvert) {
             side = when (side) {
                 ImageUtil.Side.RIGHT -> ImageUtil.Side.LEFT
                 ImageUtil.Side.LEFT -> ImageUtil.Side.RIGHT
@@ -404,7 +404,7 @@ class PagerPageHolder(
         val sideMargin = if ((viewer.config.centerMarginType and PagerConfig.CenterMarginType.DOUBLE_PAGE_CENTER_MARGIN) >
             0 &&
             viewer.config.doublePages &&
-            !viewer.config.imageCropBorders
+            !viewer.paged.page.cropBorders
         ) {
             48
         } else {
