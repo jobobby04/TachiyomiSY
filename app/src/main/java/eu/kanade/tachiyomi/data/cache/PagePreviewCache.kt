@@ -2,15 +2,19 @@ package eu.kanade.tachiyomi.data.cache
 
 import android.content.Context
 import android.text.format.Formatter
-import com.jakewharton.disklrucache.DiskLruCache
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.source.PagePreviewPage
-import eu.kanade.tachiyomi.util.storage.DiskUtil
-import eu.kanade.tachiyomi.util.storage.saveTo
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
+import mihon.core.common.cache.TtlDiskCache
+import mihon.core.metro.AppCoroutineScope
 import okio.Source
 import okio.buffer
 import okio.sink
@@ -18,207 +22,100 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.manga.model.Manga
 import java.io.File
 import java.io.IOException
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 
 /**
  * SY-specific file
  *
- * Class used to create page preview cache
- * For each page in a page preview list a file is created
- * For each page preview page a Json list is created and converted to a file.
- * The files are in format *md5key*.0
+ * The page preview lists and images of entries, like [mihon.data.cache.ChapterCache] for chapters.
  *
- * @param context the application context.
- * @constructor creates an instance of the page preview cache.
+ * Preview lists expire soon, as sources sign or rotate their image URLs. Images last longer.
  */
 @Inject
 @SingleIn(AppScope::class)
 class PagePreviewCache(
     private val context: Context,
     private val json: Json,
+    @AppCoroutineScope scope: CoroutineScope,
 ) {
 
-    companion object {
-        /** Name of cache directory.  */
-        const val PARAMETER_CACHE_DIRECTORY = "page_preview_disk_cache"
+    private val root = File(context.cacheDir, "page_preview_cache")
 
-        /** Application cache version.  */
-        const val PARAMETER_APP_VERSION = 1
+    // Out of the cache directory, so the system clearing that leaves the indexes
+    private val indexes = File(context.noBackupFilesDir, "page_preview_cache")
 
-        /** The number of values per cache entry. Must be positive.  */
-        const val PARAMETER_VALUE_COUNT = 1
-    }
+    private val pageLists = TtlDiskCache(File(root, "pages"), File(indexes, "pages.index"), 1.hours, scope)
 
-    /** Cache class used for cache management. Opened on first use, since opening it reads the disk.  */
-    private val diskCache by lazy { setupDiskCache(75) }
+    private val images = TtlDiskCache(File(root, "images"), File(indexes, "images.index"), 1.days, scope)
 
-    /**
-     * Returns directory of cache.
-     */
-    private val cacheDir: File
-        get() = diskCache.directory
-
-    /**
-     * Returns real size of directory.
-     */
-    private val realSize: Long
-        get() = DiskUtil.getDirectorySize(cacheDir)
-
-    /**
-     * Returns real size of directory in human readable format.
-     */
-    val readableSize: String
-        get() = Formatter.formatFileSize(context, realSize)
-
-    // SY -->
-    // Cache size is in MB
-    private fun setupDiskCache(cacheSize: Long): DiskLruCache {
-        return DiskLruCache.open(
-            File(context.cacheDir, PARAMETER_CACHE_DIRECTORY),
-            PARAMETER_APP_VERSION,
-            PARAMETER_VALUE_COUNT,
-            cacheSize * 1024 * 1024,
-        )
-    }
-    // SY <--
-
-    /**
-     * Get page list from cache.
-     *
-     * @param manga the manga.
-     * @return the list of pages.
-     */
-    fun getPageListFromCache(manga: Manga, chapterIds: List<Long>, page: Int): PagePreviewPage {
-        // Get the key for the manga.
-        val key = DiskUtil.hashKeyForDisk(getKey(manga, chapterIds, page))
-
-        // Convert JSON string to list of objects. Throws an exception if snapshot is null
-        return diskCache.get(key).use {
-            json.decodeFromString(it.getString(0))
+    init {
+        scope.launch {
+            pageLists.warmUp()
+            images.warmUp()
         }
     }
 
-    /**
-     * Add page list to disk cache.
-     *
-     * @param manga the manga.
-     * @param pages list of pages.
-     */
-    fun putPageListToCache(manga: Manga, chapterIds: List<Long>, pages: PagePreviewPage) {
-        // Convert list of pages to json string.
-        val cachedValue = json.encodeToString(pages)
-
-        // Initialize the editor (edits the values for an entry).
-        var editor: DiskLruCache.Editor? = null
-
-        try {
-            // Get editor from md5 key.
-            val key = DiskUtil.hashKeyForDisk(getKey(manga, chapterIds, pages.page))
-            editor = diskCache.edit(key) ?: return
-
-            // Write page preview urls to cache.
-            editor.newOutputStream(0).sink().buffer().use {
-                it.write(cachedValue.toByteArray())
-                it.flush()
-            }
-
-            diskCache.flush()
-            editor.commit()
-            editor.abortUnlessCommitted()
-        } catch (e: Exception) {
-            // Ignore.
-        } finally {
-            editor?.abortUnlessCommitted()
-        }
-    }
+    suspend fun readableSize(): String = Formatter.formatFileSize(context, pageLists.totalSize() + images.totalSize())
 
     /**
-     * Returns true if page is in cache.
-     *
-     * @param cacheKey key of page.
-     * @return true if in cache otherwise false.
+     * The cached preview list of [manga]'s [page], or null when it isn't cached.
      */
-    fun isImageInCache(cacheKey: String): Boolean {
+    suspend fun getPageList(manga: Manga, chapterIds: List<Long>, page: Int): PagePreviewPage? {
+        val key = getKey(manga, chapterIds, page)
+        val input = pageLists.open(key) ?: return null
         return try {
-            diskCache.get(DiskUtil.hashKeyForDisk(cacheKey)) != null
-        } catch (e: IOException) {
-            false
+            json.decodeFromString(withContext(Dispatchers.IO) { input.bufferedReader().use { it.readText() } })
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            logcat(LogPriority.WARN, e) { "Failed to read page preview list from cache" }
+            pageLists.remove(key)
+            null
+        }
+    }
+
+    suspend fun putPageList(manga: Manga, chapterIds: List<Long>, pages: PagePreviewPage) {
+        try {
+            val value = json.encodeToString(pages).toByteArray()
+            pageLists.put(getKey(manga, chapterIds, pages.page)) { it.write(value) }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            logcat(LogPriority.WARN, e) { "Failed to put page preview list to cache" }
         }
     }
 
     /**
-     * Get page file from cache key.
-     *
-     * @param cacheKey key of page.
-     * @return path of page.
+     * The image's file, or null when it isn't cached.
      */
-    fun getImageFile(cacheKey: String): File {
-        // Get file from md5 key.
-        val imageName = DiskUtil.hashKeyForDisk(cacheKey) + ".0"
-        return File(diskCache.directory, imageName)
-    }
+    suspend fun getImageFile(cacheKey: String): File? = images.get(cacheKey)
 
     /**
-     * Add page to cache.
-     *
-     * @param imageUrl url of page.
-     * @param response http response from page.
-     * @throws IOException page error.
+     * Stores the image [source] holds, and closes it.
      */
     @Throws(IOException::class)
-    fun putImageToCache(imageUrl: String, source: Source) {
-        // Initialize editor (edits the values for an entry).
-        var editor: DiskLruCache.Editor? = null
-
-        try {
-            // Get editor from md5 key.
-            val key = DiskUtil.hashKeyForDisk(imageUrl)
-            editor = diskCache.edit(key) ?: throw IOException("Unable to edit key")
-
-            // Get OutputStream and write page with Okio.
-            source.buffer().saveTo(editor.newOutputStream(0))
-
-            diskCache.flush()
-            editor.commit()
-        } finally {
-            source.close()
-            editor?.abortUnlessCommitted()
-        }
-    }
-
-    fun clear(): Int {
-        var deletedFiles = 0
-        cacheDir.listFiles()?.forEach {
-            if (removeFileFromCache(it.name)) {
-                deletedFiles++
+    suspend fun putImage(cacheKey: String, source: Source): File {
+        return source.use { input ->
+            images.put(cacheKey) { out ->
+                // Not closed: the cache owns the stream
+                out.sink().buffer().apply {
+                    writeAll(input)
+                    flush()
+                }
             }
         }
-        return deletedFiles
     }
 
     /**
-     * Remove file from cache.
-     *
-     * @param file name of file "md5.0".
-     * @return status of deletion for the file.
+     * Removes everything, returning how many entries there were.
      */
-    private fun removeFileFromCache(file: String): Boolean {
-        // Make sure we don't delete the journal file (keeps track of cache).
-        if (file == "journal" || file.startsWith("journal.")) {
-            return false
-        }
-
-        return try {
-            // Remove the extension from the file to get the key of the cache
-            val key = file.substringBeforeLast(".")
-            // Remove file from cache.
-            diskCache.remove(key)
-        } catch (e: Exception) {
-            logcat(LogPriority.WARN, e) { "Failed to remove file from cache" }
-            false
-        }
-    }
+    suspend fun clear(): Int = pageLists.clear() + images.clear()
 
     private fun getKey(manga: Manga, chapterIds: List<Long>, page: Int): String {
         return "${manga.id}_${chapterIds.joinToString(separator = "-")}_$page"
+    }
+
+    companion object {
+        /** Directory of the disk cache this replaced, which a migration clears.  */
+        const val PARAMETER_CACHE_DIRECTORY = "page_preview_disk_cache"
     }
 }

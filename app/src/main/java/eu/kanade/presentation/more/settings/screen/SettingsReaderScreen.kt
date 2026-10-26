@@ -80,7 +80,6 @@ object SettingsReaderScreen : SearchableSettings {
             getNavigationGroup(readerPreferences = readerPref),
             getActionsGroup(readerPreferences = readerPref),
             // SY -->
-            getPageDownloadingGroup(readerPreferences = readerPref),
             getForkSettingsGroup(readerPreferences = readerPref),
             // SY <--
         )
@@ -477,38 +476,6 @@ object SettingsReaderScreen : SearchableSettings {
     }
 
     // SY -->
-    @Composable
-    private fun getPageDownloadingGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
-        return Preference.PreferenceGroup(
-            title = stringResource(SYMR.strings.page_downloading),
-            preferenceItems = listOf(
-                Preference.PreferenceItem.ListPreference(
-                    preference = readerPreferences.cacheSize,
-                    title = stringResource(SYMR.strings.reader_cache_size),
-                    subtitle = stringResource(SYMR.strings.reader_cache_size_summary),
-                    entries = mapOf(
-                        "50" to "50 MB",
-                        "75" to "75 MB",
-                        "100" to "100 MB",
-                        "150" to "150 MB",
-                        "250" to "250 MB",
-                        "500" to "500 MB",
-                        "750" to "750 MB",
-                        "1000" to "1 GB",
-                        "1500" to "1.5 GB",
-                        "2000" to "2 GB",
-                        "2500" to "2.5 GB",
-                        "3000" to "3 GB",
-                        "3500" to "3.5 GB",
-                        "4000" to "4 GB",
-                        "4500" to "4.5 GB",
-                        "5000" to "5 GB",
-                    ),
-                ),
-            ),
-        )
-    }
-
     @Composable
     private fun getForkSettingsGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
         val pageLayout by readerPreferences.pageLayout.collectAsState()
