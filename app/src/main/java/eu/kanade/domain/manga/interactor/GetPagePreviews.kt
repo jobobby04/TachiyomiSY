@@ -28,16 +28,13 @@ class GetPagePreviews(
         return try {
             val pagePreviews = if (refresh) {
                 source.getPagePreviewList(manga.toSManga(), chapters.map { it.toSChapter() }, page).also {
-                    pagePreviewCache.putPageListToCache(manga, chapterIds, it)
+                    pagePreviewCache.putPageList(manga, chapterIds, it)
                 }
             } else {
-                try {
-                    pagePreviewCache.getPageListFromCache(manga, chapterIds, page)
-                } catch (_: Exception) {
-                    source.getPagePreviewList(manga.toSManga(), chapters.map { it.toSChapter() }, page).also {
-                        pagePreviewCache.putPageListToCache(manga, chapterIds, it)
+                pagePreviewCache.getPageList(manga, chapterIds, page)
+                    ?: source.getPagePreviewList(manga.toSManga(), chapters.map { it.toSChapter() }, page).also {
+                        pagePreviewCache.putPageList(manga, chapterIds, it)
                     }
-                }
             }
             Result.Success(
                 pagePreviews.pagePreviews.map {

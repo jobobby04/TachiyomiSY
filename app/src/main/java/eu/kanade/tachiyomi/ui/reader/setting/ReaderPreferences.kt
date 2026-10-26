@@ -251,8 +251,6 @@ class ReaderPreferences(
 
     // SY -->
 
-    val cacheSize: Preference<String> = preferenceStore.getString("eh_cache_size", "75")
-
     val autoscrollInterval: Preference<Float> = preferenceStore.getFloat("eh_util_autoscroll_interval", 3f)
 
     val smoothAutoScroll: Preference<Boolean> = preferenceStore.getBoolean("smooth_auto_scroll", true)

@@ -306,14 +306,14 @@ object SettingsDataScreen : SearchableSettings {
         val chapterCache = remember { context.appGraph.chapterCache }
         var cacheReadableSizeSema by remember { mutableIntStateOf(0) }
         val cacheReadableSize by produceState("", cacheReadableSizeSema) {
-            value = withContext(Dispatchers.IO) { chapterCache.readableSize }
+            value = chapterCache.readableSize()
         }
 
         // SY -->
         val pagePreviewCache = remember { context.appGraph.pagePreviewCache }
         var pagePreviewReadableSizeSema by remember { mutableIntStateOf(0) }
         val pagePreviewReadableSize by produceState("", pagePreviewReadableSizeSema) {
-            value = withContext(Dispatchers.IO) { pagePreviewCache.readableSize }
+            value = pagePreviewCache.readableSize()
         }
         // SY <--
 
@@ -339,7 +339,7 @@ object SettingsDataScreen : SearchableSettings {
                         // Finishes even if the screen is left while it runs
                         /* SY --> */ context.appGraph.appScope.launch(Dispatchers.Main) /* SY <-- */ {
                             try {
-                                val deletedFiles = withContext(Dispatchers.IO) { chapterCache.clear() }
+                                val deletedFiles = chapterCache.clear()
                                 context.toast(context.stringResource(MR.strings.cache_deleted, deletedFiles))
                                 cacheReadableSizeSema++
                             } catch (e: Exception) {
@@ -358,7 +358,7 @@ object SettingsDataScreen : SearchableSettings {
                         // Finishes even if the screen is left while it runs
                         context.appGraph.appScope.launch(Dispatchers.Main) {
                             try {
-                                val deletedFiles = withContext(Dispatchers.IO) { pagePreviewCache.clear() }
+                                val deletedFiles = pagePreviewCache.clear()
                                 context.toast(context.stringResource(MR.strings.cache_deleted, deletedFiles))
                                 pagePreviewReadableSizeSema++
                             } catch (e: Exception) {

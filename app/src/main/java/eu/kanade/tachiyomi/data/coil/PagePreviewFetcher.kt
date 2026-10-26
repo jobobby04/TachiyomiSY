@@ -39,9 +39,8 @@ import java.io.IOException
 class PagePreviewFetcher(
     private val page: PagePreview,
     private val options: Options,
-    private val pagePreviewFile: () -> File,
-    private val isInCache: () -> Boolean,
-    private val writeToCache: (Source) -> Unit,
+    private val cachedFile: suspend () -> File?,
+    private val writeToCache: suspend (Source) -> File,
     private val diskCacheKeyLazy: Lazy<String>,
     private val getSource: suspend () -> PagePreviewSource?,
     private val callFactoryLazy: Lazy<Call.Factory>,
@@ -68,8 +67,8 @@ class PagePreviewFetcher(
     }
 
     private suspend fun httpLoader(): FetchResult {
-        if (isInCache() && options.diskCachePolicy.readEnabled) {
-            return fileLoader(pagePreviewFile())
+        if (options.diskCachePolicy.readEnabled) {
+            cachedFile()?.let { return fileLoader(it) }
         }
         var snapshot = readFromDiskCache()
         try {
@@ -165,18 +164,12 @@ class PagePreviewFetcher(
         return request.build()
     }
 
-    private fun moveSnapshotToPagePreviewCache(snapshot: DiskCache.Snapshot): File? {
+    private suspend fun moveSnapshotToPagePreviewCache(snapshot: DiskCache.Snapshot): File? {
         return try {
             imageLoader.diskCache?.run {
-                fileSystem.source(snapshot.data).use { input ->
-                    writeSourceToPagePreviewCache(input)
-                }
+                val file = fileSystem.source(snapshot.data).use { input -> writeToCache(input) }
                 remove(diskCacheKey)
-            }
-            return if (isInCache()) {
-                pagePreviewFile()
-            } else {
-                null
+                file
             }
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Failed to write snapshot data to page preview cache $diskCacheKey" }
@@ -184,25 +177,14 @@ class PagePreviewFetcher(
         }
     }
 
-    private fun writeResponseToPagePreviewCache(response: Response): File? {
+    private suspend fun writeResponseToPagePreviewCache(response: Response): File? {
         if (!options.diskCachePolicy.writeEnabled) return null
         return try {
-            response.peekBody(Long.MAX_VALUE).source().use { input ->
-                writeSourceToPagePreviewCache(input)
-            }
-            return if (isInCache()) {
-                pagePreviewFile()
-            } else {
-                null
-            }
+            response.peekBody(Long.MAX_VALUE).source().use { input -> writeToCache(input) }
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Failed to write response data to page preview cache $diskCacheKey" }
             null
         }
-    }
-
-    private fun writeSourceToPagePreviewCache(input: Source) {
-        writeToCache(input)
     }
 
     private fun readFromDiskCache(): DiskCache.Snapshot? {
@@ -247,9 +229,8 @@ class PagePreviewFetcher(
             return PagePreviewFetcher(
                 page = data,
                 options = options,
-                pagePreviewFile = { pagePreviewCache.getImageFile(data.cacheKey) },
-                isInCache = { pagePreviewCache.isImageInCache(data.cacheKey) },
-                writeToCache = { pagePreviewCache.putImageToCache(data.cacheKey, it) },
+                cachedFile = { pagePreviewCache.getImageFile(data.cacheKey) },
+                writeToCache = { pagePreviewCache.putImage(data.cacheKey, it) },
                 diskCacheKeyLazy = lazy { imageLoader.components.key(data, options)!! },
                 getSource = { sourceManager.get(data.source)?.getMainSource<PagePreviewSource>() },
                 callFactoryLazy = callFactoryLazy,
