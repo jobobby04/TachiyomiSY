@@ -76,6 +76,7 @@ class PagerPageHolder(
     // SY <--
 
     init {
+        pageColorFilter = viewer.pageColorFilter
         // SY -->
         loadJob = scope.launch { loadPageAndProcessStatus(1) }
         extraLoadJob = scope.launch { loadPageAndProcessStatus(2) }
