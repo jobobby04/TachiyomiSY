@@ -64,7 +64,6 @@ import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.plus
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.util.Locale
 import kotlin.reflect.KFunction
 import kotlin.reflect.KVisibility
 import kotlin.reflect.full.declaredFunctions
@@ -85,14 +84,15 @@ class SettingsDebugScreen : Screen() {
         }
         val debugFunctions = remember { Injekt.get<Context>().appGraph.debugFunctions }
         val preferenceStore = remember { Injekt.get<Context>().appGraph.preferenceStore }
-        val functions by produceState<List<Pair<KFunction<*>, String>>?>(initialValue = null) {
+        val locale = LocalLocale.current.platformLocale
+        val functions by produceState<List<Pair<KFunction<*>, String>>?>(initialValue = null, locale) {
             value = withContext(Dispatchers.Default) {
                 DebugFunctions::class.declaredFunctions.filter {
                     it.visibility == KVisibility.PUBLIC
                 }.map {
                     it to it.name.replace("(.)(\\p{Upper})".toRegex(), "$1 $2")
-                        .lowercase(Locale.getDefault())
-                        .capitalize(Locale.getDefault())
+                        .lowercase(locale)
+                        .capitalize(locale)
                 }
             }
         }
