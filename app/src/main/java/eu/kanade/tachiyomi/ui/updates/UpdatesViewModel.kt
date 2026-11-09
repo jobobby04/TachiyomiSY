@@ -50,6 +50,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.minus
 import logcat.LogPriority
+import mihon.app.di.appGraph
 import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.util.lang.SubscriberGate
@@ -270,7 +271,7 @@ class UpdatesViewModel(
     }
 
     suspend fun updateLibrary(): Boolean {
-        val started = LibraryUpdateWorker.startNow(context.workManager)
+        val started = LibraryUpdateWorker.startNow(context.workManager, /* SY --> */ syncPreferences = context.appGraph.syncPreferences /* SY <-- */)
         _events.send(Event.LibraryUpdateTriggered(started))
         return started
     }

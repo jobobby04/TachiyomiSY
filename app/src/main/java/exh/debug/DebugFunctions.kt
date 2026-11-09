@@ -34,8 +34,6 @@ import tachiyomi.domain.manga.interactor.GetSearchMetadata
 import tachiyomi.domain.manga.interactor.InsertFlatMetadata
 import tachiyomi.domain.search.repository.SavedSearchRepository
 import tachiyomi.domain.source.service.SourceManager
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
 import java.util.UUID
 
 /**
@@ -327,12 +325,10 @@ class DebugFunctions(
     fun exportProtobufScheme() = ProtoBufSchemaGenerator.generateSchemaText(Backup.serializer().descriptor)
 
     fun killSyncJobs() {
-        val context = Injekt.get<Context>()
         context.appGraph.appScope.launch { SyncDataJob.stop(context) }
     }
 
     fun killLibraryJobs() {
-        val context = Injekt.get<Context>()
         context.appGraph.appScope.launch { LibraryUpdateWorker.stop(context) }
     }
 }

@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -62,8 +63,6 @@ import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.topSmallPaddingValues
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.plus
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
 import kotlin.reflect.KFunction
 import kotlin.reflect.KVisibility
 import kotlin.reflect.full.declaredFunctions
@@ -82,8 +81,9 @@ class SettingsDebugScreen : Screen() {
         DisposableEffect(Unit) {
             onDispose { navigator.pop() }
         }
-        val debugFunctions = remember { Injekt.get<Context>().appGraph.debugFunctions }
-        val preferenceStore = remember { Injekt.get<Context>().appGraph.preferenceStore }
+        val context = LocalContext.current
+        val debugFunctions = remember { context.appGraph.debugFunctions }
+        val preferenceStore = remember { context.appGraph.preferenceStore }
         val locale = LocalLocale.current.platformLocale
         val functions by produceState<List<Pair<KFunction<*>, String>>?>(initialValue = null, locale) {
             value = withContext(Dispatchers.Default) {

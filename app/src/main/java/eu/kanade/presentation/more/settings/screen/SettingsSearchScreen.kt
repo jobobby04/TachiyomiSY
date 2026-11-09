@@ -273,7 +273,7 @@ private fun search(index: List<SettingsData>, searchKey: String, isLtr: Boolean)
 @NonRestartableComposable
 private fun getIndex() = settingScreens
     // SY -->
-    .filter(SearchableSettings::isEnabled)
+    .filter { it.isEnabled() }
     // SY <--
     .map { screen ->
         SettingsData(

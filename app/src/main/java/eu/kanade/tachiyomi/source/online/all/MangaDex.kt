@@ -48,6 +48,7 @@ import exh.md.utils.MdLang
 import exh.md.utils.MdUtil
 import exh.metadata.metadata.MangaDexSearchMetadata
 import exh.source.DelegatedHttpSource
+import kotlinx.serialization.json.Json
 import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Response
@@ -68,6 +69,7 @@ class MangaDex(
     override val getFlatMetadataById: MetadataSource.GetFlatMetadataById,
     private val trackerManager: TrackerManager,
     private val trackPreferences: TrackPreferences,
+    private val json: Json,
 ) :
     DelegatedHttpSource(delegate),
     MetadataSource<MangaDexSearchMetadata, Triple<MangaDto, List<String>, StatisticsMangaDto>>,
@@ -127,6 +129,7 @@ class MangaDex(
     }
     private val apiMangaParser by lazy {
         ApiMangaParser(
+            context,
             mdLang.lang,
             getManga = getMangaId,
             insertFlatMetadata = insertFlatMetadata,
@@ -143,13 +146,13 @@ class MangaDex(
         SimilarHandler(mdLang.lang, mangadexService, similarService)
     }
     private val mangaPlusHandler by lazy {
-        MangaPlusHandler(network.client)
+        MangaPlusHandler(network.client, json)
     }
     private val comikeyHandler by lazy {
         ComikeyHandler(network.client, network.defaultUserAgentProvider())
     }
     private val bilibiliHandler by lazy {
-        BilibiliHandler(network.client)
+        BilibiliHandler(network.client, json)
     }
     private val azukHandler by lazy {
         AzukiHandler(network.client, network.defaultUserAgentProvider())

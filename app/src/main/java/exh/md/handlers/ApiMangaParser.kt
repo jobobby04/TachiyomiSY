@@ -1,5 +1,6 @@
 package exh.md.handlers
 
+import android.content.Context
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.MetadataSource
@@ -22,6 +23,7 @@ import java.util.Locale
  * SY-specific file
  */
 class ApiMangaParser(
+    private val context: Context,
     private val lang: String,
     private val getManga: MetadataSource.GetMangaId,
     private val insertFlatMetadata: MetadataSource.InsertFlatMetadata,
@@ -113,10 +115,11 @@ class ApiMangaParser(
                 ).orEmpty()
 
                 description = MdUtil.cleanDescription(rawDesc)
-                    .let { if (altTitlesInDesc) MdUtil.addAltTitleToDesc(it, altTitles) else it }
+                    .let { if (altTitlesInDesc) MdUtil.addAltTitleToDesc(context, it, altTitles) else it }
                     .let {
                         if (finalChapterInDesc) {
                             MdUtil.addFinalChapterToDesc(
+                                context,
                                 it,
                                 mangaAttributesDto.lastVolume,
                                 mangaAttributesDto.lastChapter,

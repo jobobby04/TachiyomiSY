@@ -12,10 +12,11 @@ import tachiyomi.domain.manga.model.Manga
  */
 fun List<Chapter>.getNextUnread(
     manga: Manga,
+    downloadedOnly: Boolean,
     downloadManager: DownloadManager /* SY --> */,
     mergedManga: Map<Long, Manga>, /* SY <-- */
 ): Chapter? {
-    return applyFilters(manga, downloadManager/* SY --> */, mergedManga/* SY <-- */).let { chapters ->
+    return applyFilters(manga, downloadedOnly, downloadManager/* SY --> */, mergedManga/* SY <-- */).let { chapters ->
         // SY -->
         if (manga.isEhBasedManga()) {
             return@let if (manga.sortDescending()) {
@@ -36,8 +37,8 @@ fun List<Chapter>.getNextUnread(
 /**
  * Gets next unread chapter with filters and sorting applied
  */
-fun List<ChapterList.Item>.getNextUnread(manga: Manga): Chapter? {
-    return applyFilters(manga).let { chapters ->
+fun List<ChapterList.Item>.getNextUnread(manga: Manga, downloadedOnly: Boolean): Chapter? {
+    return applyFilters(manga, downloadedOnly).let { chapters ->
         // SY -->
         if (manga.isEhBasedManga()) {
             return@let if (manga.sortDescending()) {

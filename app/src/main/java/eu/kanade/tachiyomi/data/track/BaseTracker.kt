@@ -20,26 +20,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
-import mihon.app.di.appGraph
 import okhttp3.OkHttpClient
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.track.interactor.UpsertTrack
 import tachiyomi.domain.track.model.Track as DomainTrack
 
 abstract class BaseTracker(
-    // SY -->
-    private val context: Context,
-    // SY <--
     override val id: Long,
     override val name: String,
+    dependencies: TrackerDependencies,
 ) : Tracker {
 
-    protected val appGraph get() = /* SY --> */ context.appGraph /* SY <-- */
+    val trackPreferences: TrackPreferences = dependencies.trackPreferences
+    val networkService: NetworkHelper by dependencies.networkHelper
 
-    val trackPreferences: TrackPreferences by lazy { appGraph.trackPreferences }
-    val networkService: NetworkHelper by lazy { appGraph.networkHelper }
-    private val addTracks: AddTracks by lazy { appGraph.addTracks }
-    private val upsertTrack: UpsertTrack by lazy { appGraph.upsertTrack }
+    private val context: Context = dependencies.context
+    private val addTracks: AddTracks by dependencies.addTracks
+    private val upsertTrack: UpsertTrack by dependencies.upsertTrack
 
     override val client: OkHttpClient
         get() = networkService.client

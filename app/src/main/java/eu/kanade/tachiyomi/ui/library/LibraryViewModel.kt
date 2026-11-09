@@ -738,7 +738,7 @@ class LibraryViewModel(
         } else {
             getChaptersByMangaId.await(manga.id, applyScanlatorFilter = true)
         }
-        return withContext(Dispatchers.Default) { chapters.getNextUnread(manga, downloadManager, mergedManga) }
+        return withContext(Dispatchers.Default) { chapters.getNextUnread(manga, preferences.downloadedOnly.get(), downloadManager, mergedManga) }
         // SY <--
     }
 
