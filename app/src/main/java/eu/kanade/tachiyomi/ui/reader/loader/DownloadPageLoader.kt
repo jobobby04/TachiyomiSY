@@ -18,13 +18,13 @@ import tachiyomi.domain.manga.model.Manga
  * Loader used to load a chapter from the downloaded chapters.
  */
 internal class DownloadPageLoader(
+    private val context: Context,
     private val chapter: ReaderChapter,
     private val manga: Manga,
     private val source: Source,
     private val downloadManager: DownloadManager,
     private val downloadProvider: DownloadProvider,
     // SY -->
-    private val context: Context,
     private val readerPreferences: ReaderPreferences,
     private val cbzCrypto: CbzCrypto,
     // SY <--

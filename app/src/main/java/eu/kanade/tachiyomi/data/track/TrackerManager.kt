@@ -23,8 +23,20 @@ import kotlinx.coroutines.flow.combine
 @SingleIn(AppScope::class)
 class TrackerManager(
     // SY -->
-    context: Context,
+    val mdList: MdList,
     // SY <--
+    val myAnimeList: MyAnimeList,
+    val aniList: Anilist,
+    val kitsu: Kitsu,
+    val shikimori: Shikimori,
+    val bangumi: Bangumi,
+    val komga: Komga,
+    val mangaUpdates: MangaUpdates,
+    val kavita: Kavita,
+    val suwayomi: Suwayomi,
+    val hikka: Hikka,
+    val mangaBaka: MangaBaka,
+    val comick: Comick,
 ) {
 
     // SY -->
@@ -32,20 +44,6 @@ class TrackerManager(
         // Mangadex from Neko
         const val MDLIST = 60L
     }
-
-    val mdList = MdList(context, MDLIST)
-    val myAnimeList = MyAnimeList(context, 1L)
-    val aniList = Anilist(context, 2L)
-    val kitsu = Kitsu(context, 3L)
-    val shikimori = Shikimori(context, 4L)
-    val bangumi = Bangumi(context, 5L)
-    val komga = Komga(context, 6L)
-    val mangaUpdates = MangaUpdates(context, 7L)
-    val kavita = Kavita(context, 8L)
-    val suwayomi = Suwayomi(context, 9L)
-    val hikka = Hikka(context, 10L)
-    val mangaBaka = MangaBaka(context, 11L)
-    val comick = Comick(context, 12L)
     // SY <--
 
     val trackers = listOf(

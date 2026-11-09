@@ -34,6 +34,7 @@ interface SearchableSettings : Screen {
     }
 
     // SY -->
+    @Composable
     fun isEnabled(): Boolean = true
     // SY <--
 

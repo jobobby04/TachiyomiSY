@@ -94,8 +94,6 @@ import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.interactor.UpsertTrack
 import tachiyomi.i18n.MR
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
@@ -776,6 +774,7 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
             workManager: WorkManager,
             category: Category? = null,
             // SY -->
+            syncPreferences: SyncPreferences,
             target: Target = Target.CHAPTERS,
             group: Int = LibraryGroup.BY_DEFAULT,
             groupExtra: String? = null,
@@ -798,11 +797,9 @@ class LibraryUpdateWorker(private val context: Context, workerParams: WorkerPara
 
             // SY -->
             // Always sync the data before library update if syncing is enabled.
-            val context = Injekt.get<Context>()
-            val syncPreferences: SyncPreferences = context.appGraph.syncPreferences
             if (syncPreferences.isSyncEnabled()) {
                 // Check if SyncDataJob is already running
-                if (SyncDataJob.isRunning(context)) {
+                if (workManager.isRunning(SyncDataJob.TAG_JOB)) {
                     // SyncDataJob is already running
                     return false
                 }

@@ -1,11 +1,16 @@
 package eu.kanade.tachiyomi.data.track.mdlist
 
-import android.content.Context
 import dev.icerock.moko.resources.StringResource
+import dev.zacsweers.metro.AppScope
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.model.toDbTrack
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.track.BaseTracker
+import eu.kanade.tachiyomi.data.track.TrackerDependencies
+import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.model.TrackMangaMetadata
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
 import eu.kanade.tachiyomi.source.model.FilterList
@@ -18,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import tachiyomi.core.common.util.lang.awaitSingle
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.domain.track.model.Track as DomainTrack
@@ -25,7 +31,13 @@ import tachiyomi.domain.track.model.Track as DomainTrack
 /**
  * SY-specific file
  */
-class MdList(context: Context, id: Long) : BaseTracker(context, id, "MDList") {
+@Inject
+@SingleIn(AppScope::class)
+class MdList(
+    dependencies: TrackerDependencies,
+    private val sourcePreferences: SourcePreferences,
+    private val sourceManager: Lazy<SourceManager>,
+) : BaseTracker(TrackerManager.MDLIST, "MDList", dependencies) {
 
     companion object {
         private val SCORE_LIST = IntRange(0, 10)
@@ -33,7 +45,7 @@ class MdList(context: Context, id: Long) : BaseTracker(context, id, "MDList") {
     }
 
     suspend fun getEnabledMangaDex(): MangaDex? {
-        return MdUtil.getEnabledMangaDex(appGraph.sourcePreferences, appGraph.sourceManager)
+        return MdUtil.getEnabledMangaDex(sourcePreferences, sourceManager.value)
     }
 
     val interceptor by lazy {

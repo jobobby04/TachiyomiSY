@@ -17,10 +17,9 @@ import tachiyomi.presentation.core.util.collectAsState
 import kotlin.time.Duration.Companion.milliseconds
 
 @Stable
-class DisplayRefreshHost(/* SY --> */ private val readerPreferences: ReaderPreferences /* SY <-- */) {
+class DisplayRefreshHost(readerPreferences: ReaderPreferences) {
 
     internal var currentDisplayRefresh by mutableStateOf(false)
-
     internal val flashMillis = readerPreferences.flashDurationMillis
     internal val flashMode = readerPreferences.flashColor
 

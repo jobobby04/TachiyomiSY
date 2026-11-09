@@ -152,13 +152,13 @@ class ChapterLoader(
             }
             // SY <--
             isDownloaded -> DownloadPageLoader(
+                context,
                 chapter,
                 manga,
                 source,
                 downloadManager,
                 downloadProvider,
                 // SY -->
-                context,
                 readerPrefs,
                 cbzCrypto,
                 // SY <--

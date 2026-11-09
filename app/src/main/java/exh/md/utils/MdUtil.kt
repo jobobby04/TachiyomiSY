@@ -24,8 +24,6 @@ import org.jsoup.parser.Parser
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.sy.SYMR
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -224,14 +222,14 @@ class MdUtil {
                 .toRequestBody("application/json".toMediaType())
         }
 
-        fun addAltTitleToDesc(description: String, altTitles: List<String>?): String {
+        fun addAltTitleToDesc(context: Context, description: String, altTitles: List<String>?): String {
             return if (altTitles.isNullOrEmpty()) {
                 description
             } else {
                 val altTitlesDesc = altTitles
                     .joinToString(
                         "\n",
-                        "${Injekt.get<Context>().stringResource(SYMR.strings.alt_titles)}:\n",
+                        "${context.stringResource(SYMR.strings.alt_titles)}:\n",
                     ) { "• $it" }
                 description + (if (description.isBlank()) "" else "\n\n") + Parser.unescapeEntities(
                     altTitlesDesc,
@@ -240,7 +238,7 @@ class MdUtil {
             }
         }
 
-        fun addFinalChapterToDesc(description: String, lastVolume: String?, lastChapter: String?): String {
+        fun addFinalChapterToDesc(context: Context, description: String, lastVolume: String?, lastChapter: String?): String {
             val parts = listOfNotNull(
                 lastVolume?.takeIf { it.isNotEmpty() }?.let { "Vol.$it" },
                 lastChapter?.takeIf { it.isNotEmpty() }?.let { "Ch.$it" },
@@ -251,7 +249,7 @@ class MdUtil {
             } else {
                 description + (if (description.isBlank()) "" else "\n\n") + parts.joinToString(
                     " ",
-                    "${Injekt.get<Context>().stringResource(SYMR.strings.final_chapter)}:\n",
+                    "${context.stringResource(SYMR.strings.final_chapter)}:\n",
                 )
             }
         }

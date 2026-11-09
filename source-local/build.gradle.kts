@@ -32,7 +32,6 @@ dependencies {
     implementation(libs.unifile)
     implementation(libs.bundles.serialization)
 
-    implementation(libs.injekt)
     implementation(libs.jsoup)
 
     implementation(libs.kotlinx.datetime)

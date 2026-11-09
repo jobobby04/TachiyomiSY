@@ -24,8 +24,6 @@ import mihon.core.archive.ArchiveReader
 import mihon.core.archive.archiveReader
 import okio.BufferedSource
 import tachiyomi.core.common.util.system.ImageUtil
-import uy.kohesive.injekt.Injekt
-import uy.kohesive.injekt.api.get
 import java.io.BufferedInputStream
 import kotlin.math.min
 import kotlin.math.sqrt
@@ -34,7 +32,13 @@ import kotlin.math.sqrt
  * A [Decoder] that uses [ImageDecoder] to decode image formats not supported
  * by the Android system decoder (AVIF, JXL, HEIF, etc.).
  */
-class ImageDecoder(private val resources: ImageSource, private val options: Options) : Decoder {
+class ImageDecoder(
+    private val resources: ImageSource,
+    private val options: Options,
+    // SY -->
+    private val cbzCrypto: CbzCrypto,
+    // SY <--
+) : Decoder {
 
     /**
      * Wraps a raw [ImageDecoder.Frame] as a Coil [Image] for callers that want
@@ -73,12 +77,11 @@ class ImageDecoder(private val resources: ImageSource, private val options: Opti
         if (options.webtoonStrips) return decodeStrips()
 
         // SY -->
-        val cbzCrypto = Injekt.get<Context>().appGraph.cbzCrypto
         var coverStream: BufferedInputStream? = null
         if (resources.source().peek().use { cbzCrypto.detectCoverImageArchive(it.inputStream()) }) {
             if (resources.source().peek().use { ImageUtil.findImageType(it.inputStream()) == null }) {
                 coverStream = UniFile.fromFile(resources.file().toFile())
-                    ?.archiveReader(context = Injekt.get<Context>(), cbzCrypto::getDecryptedPasswordCbz)
+                    ?.archiveReader(context = options.context, cbzCrypto::getDecryptedPasswordCbz)
                     ?.getCoverStream()
             }
         }
@@ -183,10 +186,10 @@ class ImageDecoder(private val resources: ImageSource, private val options: Opti
         }
     }
 
-    class Factory : Decoder.Factory {
+    class Factory(/* SY --> */ private val cbzCrypto: CbzCrypto /* SY <-- */) : Decoder.Factory {
         override fun create(result: SourceFetchResult, options: Options, imageLoader: ImageLoader): Decoder? {
             return if (options.newDecoder || options.webtoonStrips || isApplicable(result.source.source())) {
-                ImageDecoder(result.source, options)
+                ImageDecoder(result.source, options, /* SY --> */ cbzCrypto /* SY <-- */)
             } else {
                 null
             }
@@ -198,7 +201,7 @@ class ImageDecoder(private val resources: ImageSource, private val options: Opti
             }
             // SY -->
             source.peek().inputStream().use { stream ->
-                if (Injekt.get<Context>().appGraph.cbzCrypto.detectCoverImageArchive(stream)) return true
+                if (cbzCrypto.detectCoverImageArchive(stream)) return true
             }
             // SY <--
             return when (type) {
