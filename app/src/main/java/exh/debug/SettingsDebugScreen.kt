@@ -45,19 +45,17 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.unit.dp
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.core.preference.PreferenceMutableState
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TrailingWidgetBuffer
-import eu.kanade.presentation.util.Screen
 import exh.util.capitalize
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import mihon.app.di.appGraph
+import mihon.core.navigation.LocalNavigator
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.topSmallPaddingValues
@@ -70,172 +68,169 @@ import kotlin.reflect.full.declaredFunctions
 /**
  * SY-specific file
  */
-class SettingsDebugScreen : Screen() {
-
-    data class DebugToggle(val name: String, val pref: PreferenceMutableState<Boolean>, val default: Boolean)
-
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        val scope = rememberCoroutineScope()
-        DisposableEffect(Unit) {
-            onDispose { navigator.pop() }
-        }
-        val context = LocalContext.current
-        val debugFunctions = remember { context.appGraph.debugFunctions }
-        val preferenceStore = remember { context.appGraph.preferenceStore }
-        val locale = LocalLocale.current.platformLocale
-        val functions by produceState<List<Pair<KFunction<*>, String>>?>(initialValue = null, locale) {
-            value = withContext(Dispatchers.Default) {
-                DebugFunctions::class.declaredFunctions.filter {
-                    it.visibility == KVisibility.PUBLIC
-                }.map {
-                    it to it.name.replace("(.)(\\p{Upper})".toRegex(), "$1 $2")
-                        .lowercase(locale)
-                        .capitalize(locale)
-                }
+@Composable
+fun SettingsDebugScreen() {
+    val navigator = LocalNavigator.current
+    val scope = rememberCoroutineScope()
+    DisposableEffect(Unit) {
+        onDispose { navigator.pop() }
+    }
+    val context = LocalContext.current
+    val debugFunctions = remember { context.appGraph.debugFunctions }
+    val preferenceStore = remember { context.appGraph.preferenceStore }
+    val locale = LocalLocale.current.platformLocale
+    val functions by produceState<List<Pair<KFunction<*>, String>>?>(initialValue = null, locale) {
+        value = withContext(Dispatchers.Default) {
+            DebugFunctions::class.declaredFunctions.filter {
+                it.visibility == KVisibility.PUBLIC
+            }.map {
+                it to it.name.replace("(.)(\\p{Upper})".toRegex(), "$1 $2")
+                    .lowercase(locale)
+                    .capitalize(locale)
             }
         }
-        val toggles by produceState(initialValue = emptyList()) {
-            value = withContext(Dispatchers.Default) {
-                DebugToggles.entries.map { DebugToggle(it.name, it.asPref(preferenceStore, scope), it.default) }
+    }
+    val toggles by produceState(initialValue = emptyList()) {
+        value = withContext(Dispatchers.Default) {
+            DebugToggles.entries.map { DebugToggle(it.name, it.asPref(preferenceStore, scope), it.default) }
+        }
+    }
+    Scaffold(
+        topBar = { scrollBehavior ->
+            AppBar(
+                title = "DEBUG MENU",
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { paddingValues ->
+        Crossfade(functions == null, label = "debug_functions") {
+            when (it) {
+                true -> LoadingScreen()
+                false -> FunctionList(paddingValues, debugFunctions, functions.orEmpty(), toggles, scope)
             }
         }
-        Scaffold(
-            topBar = { scrollBehavior ->
-                AppBar(
-                    title = "DEBUG MENU",
-                    scrollBehavior = scrollBehavior,
+    }
+}
+
+data class DebugToggle(val name: String, val pref: PreferenceMutableState<Boolean>, val default: Boolean)
+
+@Composable
+fun FunctionList(
+    paddingValues: PaddingValues,
+    debugFunctions: DebugFunctions,
+    functions: List<Pair<KFunction<*>, String>>,
+    toggles: List<DebugToggle>,
+    scope: CoroutineScope,
+) {
+    Box(Modifier.fillMaxSize()) {
+        var running by remember { mutableStateOf(false) }
+        var result by remember { mutableStateOf<Pair<String, String>?>(null) }
+        ScrollbarLazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = paddingValues +
+                WindowInsets.navigationBars.only(WindowInsetsSides.Vertical).asPaddingValues() +
+                topSmallPaddingValues,
+        ) {
+            item {
+                Text(
+                    text = "Functions",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(16.dp),
                 )
-            },
-        ) { paddingValues ->
-            Crossfade(functions == null, label = "debug_functions") {
-                when (it) {
-                    true -> LoadingScreen()
-                    false -> FunctionList(paddingValues, debugFunctions, functions.orEmpty(), toggles, scope)
-                }
             }
-        }
-    }
-
-    @Composable
-    fun FunctionList(
-        paddingValues: PaddingValues,
-        debugFunctions: DebugFunctions,
-        functions: List<Pair<KFunction<*>, String>>,
-        toggles: List<DebugToggle>,
-        scope: CoroutineScope,
-    ) {
-        Box(Modifier.fillMaxSize()) {
-            var running by remember { mutableStateOf(false) }
-            var result by remember { mutableStateOf<Pair<String, String>?>(null) }
-            ScrollbarLazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = paddingValues +
-                    WindowInsets.navigationBars.only(WindowInsetsSides.Vertical).asPaddingValues() +
-                    topSmallPaddingValues,
-            ) {
-                item {
-                    Text(
-                        text = "Functions",
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                }
-                items(functions) { (func, name) ->
-                    TextPreferenceWidget(
-                        title = name,
-                        onPreferenceClick = {
-                            scope.launch(Dispatchers.Default) {
-                                val text = try {
-                                    running = true
-                                    "Function returned result:\n\n${func.call(debugFunctions)}"
-                                } catch (e: Exception) {
-                                    "Function threw exception:\n\n${Log.getStackTraceString(e)}"
-                                } finally {
-                                    running = false
-                                }
-                                result = name to text
+            items(functions) { (func, name) ->
+                TextPreferenceWidget(
+                    title = name,
+                    onPreferenceClick = {
+                        scope.launch(Dispatchers.Default) {
+                            val text = try {
+                                running = true
+                                "Function returned result:\n\n${func.call(debugFunctions)}"
+                            } catch (e: Exception) {
+                                "Function threw exception:\n\n${Log.getStackTraceString(e)}"
+                            } finally {
+                                running = false
                             }
-                        },
-                    )
-                }
-                item {
-                    HorizontalDivider()
-                }
-                item {
-                    Text(
-                        text = "Toggles",
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.padding(16.dp),
-                    )
-                }
-                items(toggles) { (name, pref, default) ->
-                    var state by pref
-                    TextPreferenceWidget(
-                        title = name.replace('_', ' ')
-                            .lowercase(LocalLocale.current.platformLocale)
-                            .capitalize(LocalLocale.current.platformLocale),
-                        subtitle = if (pref.value != default) {
-                            AnnotatedString("MODIFIED", SpanStyle(color = Color.Red))
-                        } else {
-                            null
-                        },
-                        widget = {
-                            Switch(
-                                checked = state,
-                                onCheckedChange = null,
-                                modifier = Modifier.padding(start = TrailingWidgetBuffer),
-                            )
-                        },
-                        onPreferenceClick = { state = !state },
-                    )
-                }
-                item {
-                    Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
-                }
+                            result = name to text
+                        }
+                    },
+                )
             }
-            AnimatedVisibility(
-                running && result == null,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.fillMaxSize(),
+            item {
+                HorizontalDivider()
+            }
+            item {
+                Text(
+                    text = "Toggles",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(16.dp),
+                )
+            }
+            items(toggles) { (name, pref, default) ->
+                var state by pref
+                TextPreferenceWidget(
+                    title = name.replace('_', ' ')
+                        .lowercase(LocalLocale.current.platformLocale)
+                        .capitalize(LocalLocale.current.platformLocale),
+                    subtitle = if (pref.value != default) {
+                        AnnotatedString("MODIFIED", SpanStyle(color = Color.Red))
+                    } else {
+                        null
+                    },
+                    widget = {
+                        Switch(
+                            checked = state,
+                            onCheckedChange = null,
+                            modifier = Modifier.padding(start = TrailingWidgetBuffer),
+                        )
+                    },
+                    onPreferenceClick = { state = !state },
+                )
+            }
+            item {
+                Spacer(modifier = Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
+            }
+        }
+        AnimatedVisibility(
+            running && result == null,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(color = Color.White.copy(alpha = 0.3F))
+                    .pointerInput(running && result == null) {},
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(color = Color.White.copy(alpha = 0.3F))
-                        .pointerInput(running && result == null) {},
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator()
-                }
+                CircularProgressIndicator()
             }
-
-            ResultTextDialog(
-                result = result,
-                onDismissRequest = { result = null },
-            )
         }
+
+        ResultTextDialog(
+            result = result,
+            onDismissRequest = { result = null },
+        )
     }
+}
 
-    @Composable
-    private fun ResultTextDialog(result: Pair<String, String>?, onDismissRequest: () -> Unit) {
-        if (result != null) {
-            AlertDialog(
-                onDismissRequest = onDismissRequest,
-                title = {
-                    Text(text = result.first)
-                },
-                confirmButton = {},
-                text = {
-                    SelectionContainer(Modifier.verticalScroll(rememberScrollState())) {
-                        Text(text = result.second)
-                    }
-                },
-            )
-        }
+@Composable
+private fun ResultTextDialog(result: Pair<String, String>?, onDismissRequest: () -> Unit) {
+    if (result != null) {
+        AlertDialog(
+            onDismissRequest = onDismissRequest,
+            title = {
+                Text(text = result.first)
+            },
+            confirmButton = {},
+            text = {
+                SelectionContainer(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(text = result.second)
+                }
+            },
+        )
     }
 }

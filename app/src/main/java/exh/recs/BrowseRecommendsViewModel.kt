@@ -56,7 +56,7 @@ import tachiyomi.domain.track.interactor.GetTracks
  */
 @AssistedInject
 class BrowseRecommendsViewModel(
-    @Assisted private val args: BrowseRecommendsScreen.Args,
+    @Assisted private val args: BrowseRecommendsArgs,
     private val getManga: GetManga,
     private val networkToLocalManga: NetworkToLocalManga,
     private val getTracks: GetTracks,
@@ -85,8 +85,8 @@ class BrowseRecommendsViewModel(
     @AppCoroutineScope appScope: CoroutineScope,
 ) : BrowseSourceViewModel(
     sourceId = when (args) {
-        is BrowseRecommendsScreen.Args.SingleSourceManga -> args.sourceId
-        is BrowseRecommendsScreen.Args.MergedSourceMangas -> args.results.recAssociatedSourceId ?: -1
+        is BrowseRecommendsArgs.SingleSourceManga -> args.sourceId
+        is BrowseRecommendsArgs.MergedSourceMangas -> args.results.recAssociatedSourceId ?: -1
     },
     listingQuery = null,
     sourceManager = sourceManager,
@@ -114,7 +114,7 @@ class BrowseRecommendsViewModel(
     @ManualViewModelAssistedFactoryKey
     @ContributesIntoMap(AppScope::class)
     interface Factory : ManualViewModelAssistedFactory {
-        fun create(args: BrowseRecommendsScreen.Args): BrowseRecommendsViewModel
+        fun create(args: BrowseRecommendsArgs): BrowseRecommendsViewModel
     }
 
     val recommendationState: StateFlow<RecommendationPagingSource?>
@@ -134,8 +134,8 @@ class BrowseRecommendsViewModel(
 
         viewModelScope.launch(Dispatchers.IO) {
             recommendationState.value = when (args) {
-                is BrowseRecommendsScreen.Args.MergedSourceMangas -> StaticResultPagingSource(args.results, networkToLocalManga)
-                is BrowseRecommendsScreen.Args.SingleSourceManga -> RecommendationPagingSource.createSources(
+                is BrowseRecommendsArgs.MergedSourceMangas -> StaticResultPagingSource(args.results, networkToLocalManga)
+                is BrowseRecommendsArgs.SingleSourceManga -> RecommendationPagingSource.createSources(
                     getManga.await(args.mangaId)!!,
                     sourceManager.getOrStub(args.sourceId),
                     networkToLocalManga,

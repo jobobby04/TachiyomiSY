@@ -38,18 +38,18 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.fragment.app.FragmentActivity
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.tachiyomi.core.security.PrivacyPreferences
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.ui.base.delegate.SecureActivityDelegate
-import eu.kanade.tachiyomi.ui.category.biometric.BiometricTimesScreen
 import eu.kanade.tachiyomi.util.storage.CbzCrypto
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.authenticate
 import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.isAuthenticationSupported
+import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
+import mihon.core.navigation.BiometricTimesRoute
+import mihon.core.navigation.LocalNavigator
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.Visibility
 import mihon.icons.materialsymbols.roundedfilled.VisibilityOff
@@ -60,7 +60,8 @@ import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 
-object SettingsSecurityScreen : SearchableSettings {
+@Serializable
+data object SettingsSecurityScreen : SearchableSettings {
 
     @ReadOnlyComposable
     @Composable
@@ -183,7 +184,7 @@ object SettingsSecurityScreen : SearchableSettings {
                     visible = isCbzPasswordSet,
                 ),
                 kotlin.run {
-                    val navigator = LocalNavigator.currentOrThrow
+                    val navigator = LocalNavigator.current
                     val count by securityPreferences.authenticatorTimeRanges.collectAsState()
                     Preference.PreferenceItem.TextPreference(
                         title = stringResource(SYMR.strings.action_edit_biometric_lock_times),
@@ -193,7 +194,7 @@ object SettingsSecurityScreen : SearchableSettings {
                             count.size,
                         ),
                         onClick = {
-                            navigator.push(BiometricTimesScreen())
+                            navigator.push(BiometricTimesRoute)
                         },
                         visible = useAuth,
                     )

@@ -5,8 +5,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.ViewModel
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
@@ -15,11 +13,11 @@ import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.presentation.components.AppBar
-import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.data.sync.models.SyncTriggerOptions
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import mihon.core.navigation.LocalNavigator
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.components.LabeledCheckbox
@@ -31,56 +29,53 @@ import tachiyomi.presentation.core.i18n.stringResource
 /**
  * SY-specific file
  */
-class SyncTriggerOptionsScreen : Screen() {
+@Composable
+fun SyncTriggerOptionsScreen() {
+    val navigator = LocalNavigator.current
+    val model = metroViewModel<SyncOptionsViewModel>()
+    val state by model.state.collectAsState()
 
-    @Composable
-    override fun Content() {
-        val navigator = LocalNavigator.currentOrThrow
-        val model = metroViewModel<SyncOptionsViewModel>()
-        val state by model.state.collectAsState()
-
-        Scaffold(
-            topBar = {
-                AppBar(
-                    title = stringResource(SYMR.strings.pref_sync_options),
-                    navigateUp = navigator::pop,
-                    scrollBehavior = it,
-                )
+    Scaffold(
+        topBar = {
+            AppBar(
+                title = stringResource(SYMR.strings.pref_sync_options),
+                navigateUp = navigator::pop,
+                scrollBehavior = it,
+            )
+        },
+    ) { contentPadding ->
+        LazyColumnWithAction(
+            contentPadding = contentPadding,
+            actionLabel = stringResource(MR.strings.action_save),
+            actionEnabled = true,
+            onClickAction = {
+                navigator.pop()
             },
-        ) { contentPadding ->
-            LazyColumnWithAction(
-                contentPadding = contentPadding,
-                actionLabel = stringResource(MR.strings.action_save),
-                actionEnabled = true,
-                onClickAction = {
-                    navigator.pop()
-                },
-            ) {
-                item {
-                    SectionCard(SYMR.strings.label_triggers) {
-                        Options(SyncTriggerOptions.mainOptions, state, model)
-                    }
+        ) {
+            item {
+                SectionCard(SYMR.strings.label_triggers) {
+                    Options(SyncTriggerOptions.mainOptions, state, model)
                 }
             }
         }
     }
+}
 
-    @Composable
-    private fun Options(
-        options: List<SyncTriggerOptions.Entry>,
-        state: SyncOptionsViewModel.State,
-        model: SyncOptionsViewModel,
-    ) {
-        options.forEach { option ->
-            LabeledCheckbox(
-                label = stringResource(option.label),
-                checked = option.getter(state.options),
-                onCheckedChange = {
-                    model.toggle(option.setter, it)
-                },
-                enabled = option.enabled(state.options),
-            )
-        }
+@Composable
+private fun Options(
+    options: List<SyncTriggerOptions.Entry>,
+    state: SyncOptionsViewModel.State,
+    model: SyncOptionsViewModel,
+) {
+    options.forEach { option ->
+        LabeledCheckbox(
+            label = stringResource(option.label),
+            checked = option.getter(state.options),
+            onCheckedChange = {
+                model.toggle(option.setter, it)
+            },
+            enabled = option.enabled(state.options),
+        )
     }
 }
 
