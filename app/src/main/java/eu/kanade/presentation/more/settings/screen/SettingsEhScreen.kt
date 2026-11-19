@@ -54,6 +54,7 @@ import exh.util.nullIfBlank
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
 import mihon.app.di.appGraph
@@ -81,7 +82,8 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * SY-specific file
  */
-object SettingsEhScreen : SearchableSettings {
+@Serializable
+data object SettingsEhScreen : SearchableSettings {
 
     @ReadOnlyComposable
     @Composable

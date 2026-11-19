@@ -44,6 +44,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import logcat.LogPriority
 import mihon.app.di.appGraph
 import mihon.icons.materialsymbols.MaterialSymbols
@@ -60,7 +61,8 @@ import tachiyomi.presentation.core.util.secondaryItemAlpha
 /**
  * SY-specific file
  */
-object SettingsMangadexScreen : SearchableSettings {
+@Serializable
+data object SettingsMangadexScreen : SearchableSettings {
 
     @ReadOnlyComposable
     @Composable

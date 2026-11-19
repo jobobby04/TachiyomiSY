@@ -4,23 +4,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.presentation.browse.SourceCategoriesDialog
 import eu.kanade.presentation.browse.SourceOptionsDialog
 import eu.kanade.presentation.browse.SourcesScreen
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
-import eu.kanade.tachiyomi.ui.browse.source.SourcesScreen.SmartSearchConfig
-import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
 import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceViewModel.Listing
-import eu.kanade.tachiyomi.ui.browse.source.feed.SourceFeedScreen
-import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
-import exh.ui.smartsearch.SmartSearchScreen
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import mihon.core.navigation.BrowseSourceRoute
+import mihon.core.navigation.GlobalSearchRoute
+import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.SmartSearchConfig
+import mihon.core.navigation.SmartSearchRoute
+import mihon.core.navigation.SourceFeedRoute
+import mihon.core.navigation.SourcesFilterRoute
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.FilterList
 import mihon.icons.materialsymbols.rounded.TravelExplore
@@ -29,12 +28,12 @@ import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
-fun Screen.sourcesTab(
+fun sourcesTab(
     // SY -->
     smartSearchConfig: SmartSearchConfig? = null,
     // SY <--
 ): TabContent {
-    val navigator = LocalNavigator.currentOrThrow
+    val navigator = LocalNavigator.current
     // SY -->
     val viewModel =
         assistedMetroViewModel<SourcesViewModel, SourcesViewModel.Factory> {
@@ -53,7 +52,7 @@ fun Screen.sourcesTab(
             AppBar.Action(
                 title = stringResource(MR.strings.action_global_search),
                 icon = MaterialSymbols.Rounded.TravelExplore,
-                onClick = { navigator.push(GlobalSearchScreen(smartSearchConfig?.origTitle ?: "")) },
+                onClick = { navigator.push(GlobalSearchRoute(smartSearchConfig?.origTitle ?: "")) },
             ),
         ).let {
             when (smartSearchConfig) {
@@ -62,7 +61,7 @@ fun Screen.sourcesTab(
                         AppBar.Action(
                             title = stringResource(MR.strings.action_filter),
                             icon = MaterialSymbols.Rounded.FilterList,
-                            onClick = { navigator.push(SourcesFilterScreen()) },
+                            onClick = { navigator.push(SourcesFilterRoute) },
                         ),
                     )
                 }
@@ -76,12 +75,12 @@ fun Screen.sourcesTab(
                 contentPadding = contentPadding,
                 onClickItem = { source, listing ->
                     // SY -->
-                    val screen = when {
-                        smartSearchConfig != null -> SmartSearchScreen(source.id, smartSearchConfig)
-                        listing == Listing.Popular && state.useNewSourceNavigation -> SourceFeedScreen(source.id)
-                        else -> BrowseSourceScreen(source.id, listing.query)
+                    val route = when {
+                        smartSearchConfig != null -> SmartSearchRoute(source.id, smartSearchConfig)
+                        listing == Listing.Popular && state.useNewSourceNavigation -> SourceFeedRoute(source.id)
+                        else -> BrowseSourceRoute(source.id, listing.query)
                     }
-                    navigator.push(screen)
+                    navigator.push(route)
                     // SY <--
                 },
                 onClickPin = viewModel::togglePin,

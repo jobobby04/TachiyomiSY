@@ -1,7 +1,5 @@
 package eu.kanade.tachiyomi.ui.browse
 
-import androidx.compose.animation.graphics.res.animatedVectorResource
-import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -10,134 +8,92 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import cafe.adriel.voyager.navigator.Navigator
-import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
-import cafe.adriel.voyager.navigator.tab.TabOptions
+import androidx.navigation3.runtime.result.ResultEffect
 import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.core.preference.asState
 import eu.kanade.presentation.components.TabbedScreen
-import eu.kanade.presentation.util.Tab
-import eu.kanade.presentation.util.rememberAnimatedVectorPainter
-import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.browse.extension.ExtensionsViewModel
 import eu.kanade.tachiyomi.ui.browse.extension.extensionsTab
 import eu.kanade.tachiyomi.ui.browse.feed.FeedViewModel
 import eu.kanade.tachiyomi.ui.browse.feed.feedTab
 import eu.kanade.tachiyomi.ui.browse.migration.sources.migrateSourceTab
-import eu.kanade.tachiyomi.ui.browse.source.globalsearch.GlobalSearchScreen
 import eu.kanade.tachiyomi.ui.browse.source.sourcesTab
+import eu.kanade.tachiyomi.ui.home.TopLevelRoute
 import eu.kanade.tachiyomi.ui.main.MainActivity
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.receiveAsFlow
 import mihon.app.di.appGraph
+import mihon.core.navigation.GlobalSearchRoute
+import mihon.core.navigation.LocalNavigator
 import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.i18n.stringResource
 
-data object BrowseTab : Tab {
+@Composable
+fun BrowseTab() {
+    val context = LocalContext.current
+    // SY -->
+    val scope = rememberCoroutineScope()
+    val hideFeedTab by remember { context.appGraph.uiPreferences.hideFeedTab.asState(scope) }
+    val feedTabInFront by remember { context.appGraph.uiPreferences.feedTabInFront.asState(scope) }
+    // SY <--
+    val navigator = LocalNavigator.current
 
-    override val options: TabOptions
-        @Composable
-        get() {
-            val isSelected = LocalTabNavigator.current.current.key == key
-            val enter = AnimatedImageVector.animatedVectorResource(R.drawable.animated_browse_enter)
-            val exit = AnimatedImageVector.animatedVectorResource(R.drawable.animated_browse_exit)
-            return TabOptions(
-                index = 3u,
-                title = stringResource(MR.strings.browse),
-                icon = rememberAnimatedVectorPainter(enter, exit, isSelected),
-            )
-        }
-
-    override suspend fun onReselect(navigator: Navigator) {
-        navigator.push(GlobalSearchScreen())
-    }
-
-    private val switchToExtensionTabChannel = Channel<Unit>(1, BufferOverflow.DROP_OLDEST)
-
-    fun showExtension() {
-        switchToExtensionTabChannel.trySend(Unit)
-    }
+    // Hoisted for extensions tab's search bar
+    val extensionsViewModel = metroViewModel<ExtensionsViewModel>()
+    val extensionsSearchQuery by extensionsViewModel.searchQuery.collectAsStateWithLifecycle()
 
     // SY -->
-    private val feedRefreshChannel = Channel<Unit>(Channel.CONFLATED)
-    private var feedRefreshNotified = false
-
-    /**
-     * Notify the feed to refresh on browse-tab selection
-     */
-    fun onBrowseTabSelected(isSelected: Boolean) {
-        if (isSelected) {
-            if (!feedRefreshNotified) {
-                feedRefreshNotified = true
-                feedRefreshChannel.trySend(Unit)
-            }
-        } else {
-            feedRefreshNotified = false
-        }
+    val feedViewModel = metroViewModel<FeedViewModel>()
+    ResultEffect<FeedRefreshEvent> { feedViewModel.init() }
+    val tabs = if (hideFeedTab) {
+        listOf(
+            sourcesTab(),
+            extensionsTab(extensionsViewModel),
+            migrateSourceTab(),
+        )
+    } else if (feedTabInFront) {
+        listOf(
+            feedTab(feedViewModel),
+            sourcesTab(),
+            extensionsTab(extensionsViewModel),
+            migrateSourceTab(),
+        )
+    } else {
+        listOf(
+            sourcesTab(),
+            feedTab(feedViewModel),
+            extensionsTab(extensionsViewModel),
+            migrateSourceTab(),
+        )
     }
     // SY <--
 
-    @Composable
-    override fun Content() {
-        val context = LocalContext.current
-        // SY -->
-        val scope = rememberCoroutineScope()
-        val hideFeedTab by remember { context.appGraph.uiPreferences.hideFeedTab.asState(scope) }
-        val feedTabInFront by remember { context.appGraph.uiPreferences.feedTabInFront.asState(scope) }
-        // SY <--
+    val state = rememberPagerState { tabs.size }
 
-        // Hoisted for extensions tab's search bar
-        val extensionsViewModel = metroViewModel<ExtensionsViewModel>()
-        val extensionsSearchQuery by extensionsViewModel.searchQuery.collectAsStateWithLifecycle()
+    TabbedScreen(
+        titleRes = MR.strings.browse,
+        tabs = tabs,
+        state = state,
+        searchQuery = extensionsSearchQuery,
+        onChangeSearchQuery = extensionsViewModel::search,
+    )
 
-        // SY -->
-        val feedViewModel = metroViewModel<FeedViewModel>()
-        LaunchedEffect(Unit) {
-            feedRefreshChannel.receiveAsFlow().collect {
-                feedViewModel.init()
-            }
-        }
-        val tabs = if (hideFeedTab) {
-            listOf(
-                sourcesTab(),
-                extensionsTab(extensionsViewModel),
-                migrateSourceTab(),
-            )
-        } else if (feedTabInFront) {
-            listOf(
-                feedTab(feedViewModel),
-                sourcesTab(),
-                extensionsTab(extensionsViewModel),
-                migrateSourceTab(),
-            )
-        } else {
-            listOf(
-                sourcesTab(),
-                feedTab(feedViewModel),
-                extensionsTab(extensionsViewModel),
-                migrateSourceTab(),
-            )
-        }
-        // SY <--
+    LaunchedEffect(Unit) {
+        (context as? MainActivity)?.ready = true
+    }
 
-        val state = rememberPagerState { tabs.size }
+    ResultEffect<BrowseShowExtensionsEvent> {
+        state.scrollToPage(/* SY --> */if (hideFeedTab) 1 else 2/* SY <-- */)
+    }
 
-        TabbedScreen(
-            titleRes = MR.strings.browse,
-            tabs = tabs,
-            state = state,
-            searchQuery = extensionsSearchQuery,
-            onChangeSearchQuery = extensionsViewModel::search,
-        )
-        LaunchedEffect(Unit) {
-            switchToExtensionTabChannel.receiveAsFlow()
-                .collectLatest { state.scrollToPage(/* SY --> */if (hideFeedTab) 1 else 2/* SY <-- */) }
-        }
-
-        LaunchedEffect(Unit) {
-            (context as? MainActivity)?.ready = true
-        }
+    ResultEffect<Unit>(resultKey = TopLevelRoute.Browse.reselectEventKey) {
+        navigator.push(GlobalSearchRoute())
     }
 }
+
+data object BrowseShowExtensionsEvent
+
+// SY -->
+
+/**
+ * Sent when the browse tab is selected, so the feed refreshes then rather than each time it's shown again.
+ */
+data object FeedRefreshEvent
+// SY <--

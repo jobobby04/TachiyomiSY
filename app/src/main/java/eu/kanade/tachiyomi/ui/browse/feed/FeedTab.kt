@@ -7,9 +7,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import cafe.adriel.voyager.core.screen.Screen
-import cafe.adriel.voyager.navigator.LocalNavigator
-import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.browse.FeedAddDialog
 import eu.kanade.presentation.browse.FeedAddSearchDialog
 import eu.kanade.presentation.browse.FeedDeleteConfirmDialog
@@ -17,10 +14,11 @@ import eu.kanade.presentation.browse.FeedOrderScreen
 import eu.kanade.presentation.browse.FeedScreen
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
-import eu.kanade.tachiyomi.ui.browse.source.browse.BrowseSourceScreen
-import eu.kanade.tachiyomi.ui.manga.MangaScreen
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import mihon.core.navigation.BrowseSourceRoute
+import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.MangaRoute
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Sort
 import mihon.icons.materialsymbols.rounded.Add
@@ -34,8 +32,8 @@ import tachiyomi.presentation.core.i18n.stringResource
  * SY-specific file
  */
 @Composable
-fun Screen.feedTab(viewModel: FeedViewModel): TabContent {
-    val navigator = LocalNavigator.currentOrThrow
+fun feedTab(viewModel: FeedViewModel): TabContent {
+    val navigator = LocalNavigator.current
     val state by viewModel.state.collectAsState()
 
     return TabContent(
@@ -86,7 +84,7 @@ fun Screen.feedTab(viewModel: FeedViewModel): TabContent {
                         onClickSavedSearch = { savedSearch, source ->
                             viewModel.sourcePreferences.lastUsedSource.set(savedSearch.source)
                             navigator.push(
-                                BrowseSourceScreen(
+                                BrowseSourceRoute(
                                     source.id,
                                     listingQuery = null,
                                     savedSearch = savedSearch.id,
@@ -96,7 +94,7 @@ fun Screen.feedTab(viewModel: FeedViewModel): TabContent {
                         onClickSource = { source ->
                             viewModel.sourcePreferences.lastUsedSource.set(source.id)
                             navigator.push(
-                                BrowseSourceScreen(
+                                BrowseSourceRoute(
                                     source.id,
                                     GetRemoteManga.QUERY_LATEST,
                                 ),
@@ -104,7 +102,7 @@ fun Screen.feedTab(viewModel: FeedViewModel): TabContent {
                         },
                         onClickDelete = viewModel::openDeleteDialog,
                         onClickManga = { manga ->
-                            navigator.push(MangaScreen(manga.id, true))
+                            navigator.push(MangaRoute(manga.id, true))
                         },
                         onRefresh = viewModel::init,
                         getMangaState = { manga -> viewModel.getManga(initialManga = manga) },

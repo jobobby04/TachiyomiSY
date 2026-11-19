@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import logcat.LogPriority
+import mihon.core.navigation.SmartSearchConfig
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.model.Pin
 import tachiyomi.domain.source.model.Source
@@ -53,7 +54,7 @@ class SourcesViewModel(
     private val toggleExcludeFromDataSaver: ToggleExcludeFromDataSaver,
     private val setSourceCategories: SetSourceCategories,
     private val sourcePreferences: SourcePreferences,
-    @Assisted val smartSearchConfig: SourcesScreen.SmartSearchConfig?,
+    @Assisted val smartSearchConfig: SmartSearchConfig?,
     // SY <--
 ) : ViewModel() {
 
@@ -225,7 +226,7 @@ class SourcesViewModel(
     @ManualViewModelAssistedFactoryKey
     @ContributesIntoMap(AppScope::class)
     interface Factory : ManualViewModelAssistedFactory {
-        fun create(smartSearchConfig: SourcesScreen.SmartSearchConfig? = null): SourcesViewModel
+        fun create(smartSearchConfig: SmartSearchConfig? = null): SourcesViewModel
     }
     // SY <--
 }
