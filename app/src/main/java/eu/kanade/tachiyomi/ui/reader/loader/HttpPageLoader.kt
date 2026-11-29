@@ -253,8 +253,11 @@ internal class HttpPageLoader(
             val imageUrl = page.imageUrl!!
 
             val file = chapterCache.getImageFile(imageUrl).takeUnless { force } ?: run {
-                val live = page.downloadStream
-                page.status = Page.State.DownloadImage
+                // Together, so a viewer can't attach a stream after this took the page's
+                val live = synchronized(page) {
+                    page.status = Page.State.DownloadImage
+                    page.downloadStream
+                }
                 try {
                     chapterCache.putImage(imageUrl, source.getImage(page, /* SY --> */dataSaver = dataSaver/* SY <-- */), live)
                         .also { live?.finish() }
