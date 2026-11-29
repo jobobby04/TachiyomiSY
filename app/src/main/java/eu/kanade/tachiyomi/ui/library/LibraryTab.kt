@@ -180,7 +180,7 @@ fun LibraryTab() {
                     viewModel.clearSelection()
                     // SY -->
                     if (selection.isNotEmpty()) {
-                        navigator.push(MigrationConfigRoute(selection))
+                        navigator.push(MigrationConfigRoute(selection.toList()))
                     } else {
                         context.toast(SYMR.strings.no_valid_entry)
                     }
