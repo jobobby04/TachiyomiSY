@@ -36,6 +36,7 @@ class ChapterLoader(
     private val chapterCache: ChapterCache,
     private val appScope: CoroutineScope,
     private val canLoadAhead: () -> Boolean,
+    private val isBeingRead: (ReaderChapter) -> Boolean,
     private val manga: Manga,
     private val source: Source,
     // SY -->
@@ -138,6 +139,7 @@ class ChapterLoader(
                         chapterCache,
                         appScope,
                         canLoadAhead,
+                        { isBeingRead(chapter) },
                         sourcePreferences,
                     )
                     source is LocalSource -> source.getFormat(chapter.chapter.toSChapter()).let { format ->
@@ -176,6 +178,7 @@ class ChapterLoader(
                 chapterCache,
                 appScope,
                 canLoadAhead,
+                { isBeingRead(chapter) },
                 // SY -->
                 sourcePreferences,
                 // SY <--
