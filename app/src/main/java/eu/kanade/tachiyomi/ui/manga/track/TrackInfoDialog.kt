@@ -951,7 +951,7 @@ class TrackerSearchViewModel(
 
             val result = withContext(Dispatchers.IO) {
                 try {
-                    val results = tracker.search(query)
+                    val results = tracker.search(query).distinctBy { it.remote_id }
                     Result.success(results)
                 } catch (e: Throwable) {
                     if (e is CancellationException) throw e

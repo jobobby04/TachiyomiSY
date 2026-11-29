@@ -124,7 +124,8 @@ fun BatchAddScreen() {
                     }
                     itemsIndexed(
                         state.events,
-                        key = { index, text -> index + text.hashCode() },
+                        // Events are only appended, so an event keeps its index
+                        key = { index, _ -> index },
                     ) { _, text ->
                         Text(
                             text = text,
