@@ -113,6 +113,7 @@ import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.readerBackgroundColor
+import eu.kanade.tachiyomi.util.system.startActivityOrToast
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import eu.kanade.tachiyomi.util.view.setComposeContent
@@ -1122,8 +1123,7 @@ class ReaderActivity : BaseActivity() {
 
     private fun shareChapter() {
         assistUrl?.let {
-            val intent = it.toUri().toShareIntent(this, type = "text/plain")
-            startActivity(intent)
+            startActivityOrToast(it.toUri().toShareIntent(this, type = "text/plain"))
         }
     }
 
@@ -1313,7 +1313,7 @@ class ReaderActivity : BaseActivity() {
             context = applicationContext,
             message = /* SY --> */ text, // SY <--
         )
-        startActivity(intent)
+        startActivityOrToast(intent)
     }
 
     private fun onCopyImageResult(uri: Uri) {

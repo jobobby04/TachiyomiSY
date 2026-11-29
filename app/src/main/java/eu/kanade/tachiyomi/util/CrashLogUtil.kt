@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.extension.model.Extension
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.WebViewUtil
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
+import eu.kanade.tachiyomi.util.system.startActivityOrToast
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import exh.log.EHLogLevel
@@ -46,7 +47,7 @@ class CrashLogUtil(
             Runtime.getRuntime().exec("logcat *:$logPriority -d -v year -v zone -f ${file.absolutePath}").waitFor()
 
             val uri = file.getUriCompat(context)
-            withContext(Dispatchers.Main) { context.startActivity(uri.toShareIntent(context, "text/plain")) }
+            withContext(Dispatchers.Main) { context.startActivityOrToast(uri.toShareIntent(context, "text/plain")) }
         } catch (_: Throwable) {
             withContext(Dispatchers.Main) { context.toast("Failed to get logs") }
         }
