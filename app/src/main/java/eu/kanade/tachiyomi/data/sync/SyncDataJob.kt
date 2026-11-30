@@ -77,7 +77,8 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
     override suspend fun doWork(): Result {
         graph.inject(this)
 
-        if (tags.contains(TAG_AUTO)) {
+        val automatic = tags.contains(TAG_AUTO)
+        if (automatic) {
             if (!context.isOnline()) {
                 return Result.retry()
             }
@@ -89,7 +90,6 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
 
         setForegroundSafely()
 
-        val automatic = tags.contains(TAG_AUTO)
         return try {
             val outcome = SyncManager(context, mangaRepository, chapterRepository, historyRepository, categoryRepository, syncRepository, syncPreferences, json, protoBuf, getCategories, backupCreatorFactory, notifier, mangaRestorerFactory).syncData()
             resultOf(outcome, automatic)
@@ -142,7 +142,7 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
                     10,
                     TimeUnit.MINUTES,
                 )
-                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                    .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
                     .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_DELAY_MINUTES, TimeUnit.MINUTES)
                     .addTag(TAG_JOB)
                     .addTag(TAG_AUTO)

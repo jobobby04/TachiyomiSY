@@ -18,6 +18,7 @@ import tachiyomi.core.common.util.lang.toLong
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.Database
 import tachiyomi.data.getLibraryQuery
+import tachiyomi.data.history.MAX_BOUND_IDS
 import tachiyomi.data.subscribeToList
 import tachiyomi.data.subscribeToOne
 import tachiyomi.data.subscribeToOneOrNull
@@ -353,7 +354,7 @@ class MangaRepositoryImpl(
     }
 
     override suspend fun getMangasByIds(ids: Collection<Long>): List<Manga> {
-        return ids.chunked(MANGA_IDS_PER_QUERY).flatMap { chunk ->
+        return ids.chunked(MAX_BOUND_IDS).flatMap { chunk ->
             database.mangaQueries
                 .getMangasByIds(chunk, MangaMapper::mapManga)
                 .awaitAsList()
@@ -399,5 +400,3 @@ class MangaRepositoryImpl(
     }
     // SY <--
 }
-
-private const val MANGA_IDS_PER_QUERY = 500

@@ -135,19 +135,13 @@ class SyncManager(
         }
 
         // Whether to upload the whole library or only what changed since the last successful sync (SyncYomi v2).
-        val full = try {
-            syncService?.needsFullSync() ?: true
+        val partsService = syncService as? SyncYomiSyncService
+        val (full, serverParts) = try {
+            val full = syncService?.needsFullSync() ?: true
+            full to if (full) partsService?.suggestedParts() else null
         } catch (e: Exception) {
             if (e is CancellationException) throw e
             logcat(LogPriority.ERROR, e) { "Failed to probe sync server" }
-            notifier.showSyncError(e.message)
-            return outcomeOf(e)
-        }
-        val serverParts = try {
-            if (full) (syncService as? SyncYomiSyncService)?.suggestedParts() else null
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            logcat(LogPriority.ERROR, e) { "Failed to read sync server capabilities" }
             notifier.showSyncError(e.message)
             return outcomeOf(e)
         }
@@ -164,8 +158,8 @@ class SyncManager(
         }
         // SY <--
 
-        if (serverParts != null && syncService is SyncYomiSyncService) {
-            return syncInParts(syncService, serverParts, syncStart, syncOptions, backupOptions)
+        if (serverParts != null && partsService != null) {
+            return syncInParts(partsService, serverParts, syncStart, syncOptions, backupOptions)
         }
 
         val databaseManga = if (full) {
@@ -178,17 +172,9 @@ class SyncManager(
         val backupManga = backupCreator.backupMangas(databaseManga, backupOptions)
             .toList()
             .let { if (full) it else changedSince(it, syncPreferences.lastPushedAt.get()) }
-        val backup = Backup(
+        val backup = backupSettings(backupOptions, backupManga.mapTo(mutableSetOf()) { it.source }).copy(
             backupManga = backupManga,
             backupCategories = backupCreator.backupCategories(backupOptions),
-            backupSources = backupCreator.backupSources(backupManga.mapTo(mutableSetOf()) { it.source }),
-            backupPreferences = backupCreator.backupAppPreferences(backupOptions),
-            backupSourcePreferences = backupCreator.backupSourcePreferences(backupOptions),
-            backupExtensionStores = backupCreator.backupExtensionStores(backupOptions),
-
-            // SY -->
-            backupSavedSearches = backupCreator.backupSavedSearches(backupOptions),
-            // SY <--
         )
         logcat(LogPriority.DEBUG) { "End create backup" }
 
@@ -277,6 +263,17 @@ class SyncManager(
         }
     }
 
+    private suspend fun backupSettings(options: BackupOptions, sourceIds: Set<Long>): Backup = Backup(
+        backupSources = backupCreator.backupSources(sourceIds),
+        backupPreferences = backupCreator.backupAppPreferences(options),
+        backupSourcePreferences = backupCreator.backupSourcePreferences(options),
+        backupExtensionStores = backupCreator.backupExtensionStores(options),
+
+        // SY -->
+        backupSavedSearches = backupCreator.backupSavedSearches(options),
+        // SY <--
+    )
+
     private suspend fun syncInParts(
         service: SyncYomiSyncService,
         serverParts: Int,
@@ -289,18 +286,7 @@ class SyncManager(
             loadManga = mangaRepository::getMangasByIds,
             backupManga = { backupCreator.backupMangas(it, backupOptions).toList() },
             categories = { backupCreator.backupCategories(backupOptions) },
-            settings = { sourceIds ->
-                Backup(
-                    backupSources = backupCreator.backupSources(sourceIds),
-                    backupPreferences = backupCreator.backupAppPreferences(backupOptions),
-                    backupSourcePreferences = backupCreator.backupSourcePreferences(backupOptions),
-                    backupExtensionStores = backupCreator.backupExtensionStores(backupOptions),
-
-                    // SY -->
-                    backupSavedSearches = backupCreator.backupSavedSearches(backupOptions),
-                    // SY <--
-                )
-            },
+            settings = { sourceIds -> backupSettings(backupOptions, sourceIds) },
         )
 
         val run = service.doSyncInParts(
