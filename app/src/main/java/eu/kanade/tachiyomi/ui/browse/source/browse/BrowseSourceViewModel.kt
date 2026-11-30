@@ -23,6 +23,7 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.manga.interactor.UpdateManga
+import eu.kanade.domain.source.interactor.GetBrowseMangaFilter
 import eu.kanade.domain.source.interactor.GetExhSavedSearch
 import eu.kanade.domain.source.interactor.GetIncognitoState
 import eu.kanade.domain.source.service.SourcePreferences
@@ -94,6 +95,7 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
     @Assisted private val filtersJson: String? = null,
     @Assisted private val savedSearch: Long? = null,
     // SY <--
+    @Assisted private val filterReadItems: Boolean = true,
     private val sourceManager: SourceManager,
     sourcePreferences: SourcePreferences,
     private val libraryPreferences: LibraryPreferences,
@@ -104,6 +106,7 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
     private val setMangaCategories: SetMangaCategories,
     private val setMangaDefaultChapterFlags: SetMangaDefaultChapterFlags,
     private val getManga: GetManga,
+    private val getBrowseMangaFilter: GetBrowseMangaFilter,
     private val updateManga: UpdateManga,
     private val addTracks: AddTracks,
     getIncognitoState: GetIncognitoState,
@@ -132,6 +135,7 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
             filtersJson: String? = null,
             savedSearch: Long? = null,
             // SY <--
+            filterReadItems: Boolean = true,
         ): BrowseSourceViewModel
     }
 
@@ -204,7 +208,6 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
     /**
      * Flow of Pager flow tied to [State.listing]
      */
-    private val hideInLibraryItems = sourcePreferences.hideInLibraryItems.get()
     val mangaPagerFlowFlow = state.map { it.source to it.listing }
         .filter { (source, _) -> source != null }
         .map { (_, listing) -> listing }
@@ -215,15 +218,17 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
                 createSourcePagingSource(listing.query ?: "", listing.filters)
                 // SY <--
             }.flow.map { pagingData ->
-                pagingData.map { /* SY --> */(manga, metadata)/* SY <-- */ ->
-                    getManga.subscribe(manga.url, manga.source)
-                        .map { it ?: manga }
-                        // SY -->
-                        .combineMetadata(metadata)
-                        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), manga to metadata)
-                    // SY <--
-                }
-                    .filter { !hideInLibraryItems || !it.value/* SY --> */.first/* SY <-- */.favorite }
+                val browseMangaFilter = getBrowseMangaFilter(filterReadItems)
+                pagingData
+                    .filter { /* SY --> */(manga)/* SY <-- */ -> browseMangaFilter.isVisible(manga) }
+                    .map { /* SY --> */(manga, metadata)/* SY <-- */ ->
+                        getManga.subscribe(manga.url, manga.source)
+                            .map { it ?: manga }
+                            // SY -->
+                            .combineMetadata(metadata)
+                            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), manga to metadata)
+                        // SY <--
+                    }
             }
                 .cachedIn(viewModelScope)
         }

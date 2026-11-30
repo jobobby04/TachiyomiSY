@@ -16,6 +16,7 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.manga.interactor.UpdateManga
+import eu.kanade.domain.source.interactor.GetBrowseMangaFilter
 import eu.kanade.domain.source.interactor.GetExhSavedSearch
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.browse.SourceFeedUI
@@ -73,6 +74,7 @@ open class SourceFeedViewModel(
     private val sourceManager: SourceManager,
     private val getManga: GetManga,
     private val networkToLocalManga: NetworkToLocalManga,
+    private val getBrowseMangaFilter: GetBrowseMangaFilter,
     private val updateManga: UpdateManga,
     private val getFeedSavedSearchBySourceId: GetFeedSavedSearchBySourceId,
     private val getSavedSearchBySourceIdFeed: GetSavedSearchBySourceIdFeed,
@@ -192,6 +194,7 @@ open class SourceFeedViewModel(
      */
     private fun getFeed(source: Source, feedSavedSearch: List<SourceFeedUI>) {
         viewModelScope.launch {
+            val browseMangaFilter = getBrowseMangaFilter()
             feedSavedSearch.map { sourceFeed ->
                 async {
                     val page = try {
@@ -212,6 +215,7 @@ open class SourceFeedViewModel(
 
                     val titles = withContext(Dispatchers.IO) {
                         networkToLocalManga(page.map { it.toDomainManga(source.id) })
+                            .filter(browseMangaFilter::isVisible)
                     }
 
                     mutableState.update { state ->

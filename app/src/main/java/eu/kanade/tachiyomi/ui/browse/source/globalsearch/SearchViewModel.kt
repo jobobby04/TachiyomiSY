@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.produceState
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import eu.kanade.domain.source.interactor.GetBrowseMangaFilter
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.Source
@@ -30,11 +31,13 @@ import tachiyomi.source.local.isLocal
 
 abstract class SearchViewModel(
     initialState: State = State(),
+    private val filterReadItems: Boolean = true,
     sourcePreferences: SourcePreferences,
     private val sourceManager: SourceManager,
     private val extensionManager: ExtensionManager,
     private val networkToLocalManga: NetworkToLocalManga,
     private val getManga: GetManga,
+    private val getBrowseMangaFilter: GetBrowseMangaFilter,
     private val preferences: SourcePreferences,
 ) : ViewModel() {
 
@@ -158,6 +161,7 @@ abstract class SearchViewModel(
                 )
             }
 
+            val browseMangaFilter = getBrowseMangaFilter(filterReadItems)
             sources.map { source ->
                 async {
                     if (state.value.items[source] !is SearchItemResult.Loading) {
@@ -173,6 +177,7 @@ abstract class SearchViewModel(
                             .map { it.toDomainManga(source.id) }
                             .distinctBy { it.url }
                             .let { networkToLocalManga(it) }
+                            .filter(browseMangaFilter::isVisible)
 
                         if (isActive) {
                             updateItem(source, SearchItemResult.Success(titles))

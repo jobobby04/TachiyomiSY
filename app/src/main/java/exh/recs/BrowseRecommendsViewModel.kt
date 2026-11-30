@@ -9,6 +9,7 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import eu.kanade.domain.manga.interactor.UpdateManga
+import eu.kanade.domain.source.interactor.GetBrowseMangaFilter
 import eu.kanade.domain.source.interactor.GetExhSavedSearch
 import eu.kanade.domain.source.interactor.GetIncognitoState
 import eu.kanade.domain.source.service.SourcePreferences
@@ -58,6 +59,7 @@ import tachiyomi.domain.track.interactor.GetTracks
 class BrowseRecommendsViewModel(
     @Assisted private val args: BrowseRecommendsScreen.Args,
     private val getManga: GetManga,
+    getBrowseMangaFilter: GetBrowseMangaFilter,
     private val networkToLocalManga: NetworkToLocalManga,
     private val getTracks: GetTracks,
     private val trackerManager: TrackerManager,
@@ -99,6 +101,7 @@ class BrowseRecommendsViewModel(
     setMangaCategories = setMangaCategories,
     setMangaDefaultChapterFlags = setMangaDefaultChapterFlags,
     getManga = getManga,
+    getBrowseMangaFilter = getBrowseMangaFilter,
     updateManga = updateManga,
     addTracks = addTracks,
     getIncognitoState = getIncognitoState,

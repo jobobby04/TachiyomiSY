@@ -29,6 +29,7 @@ CREATE TABLE chapter(
 
 CREATE INDEX chapter_state_date_fetch_index ON chapter(state_date_fetch);
 CREATE INDEX chapter_unread_state_date_fetch_index ON chapter(state_date_fetch) WHERE user_read = 0;
+CREATE INDEX chapter_read_progress_manga_id_index ON chapter(manga_id) WHERE user_read = 1 OR user_last_page_read != 0;
 
 -- SY -->
 CREATE TRIGGER update_last_modified_at_chapter

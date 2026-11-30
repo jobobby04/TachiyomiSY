@@ -76,6 +76,13 @@ class MangaRepositoryImpl(
             .awaitAsList()
     }
 
+    override suspend fun getReadMangaIds(): Set<Long> {
+        return database.mangaQueries
+            .getReadMangaIds()
+            .awaitAsList()
+            .toSet()
+    }
+
     override suspend fun getLibraryManga(): List<LibraryManga> {
         /* SY --> */return getLibraryQuery(driver)/* SY <-- */
             .awaitAsList()

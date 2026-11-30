@@ -8,6 +8,7 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import eu.kanade.domain.manga.interactor.UpdateManga
+import eu.kanade.domain.source.interactor.GetBrowseMangaFilter
 import eu.kanade.domain.source.interactor.GetExhSavedSearch
 import eu.kanade.domain.source.interactor.GetIncognitoState
 import eu.kanade.domain.source.service.SourcePreferences
@@ -56,6 +57,7 @@ class MangaDexFollowsViewModel(
     setMangaCategories: SetMangaCategories,
     setMangaDefaultChapterFlags: SetMangaDefaultChapterFlags,
     getManga: GetManga,
+    getBrowseMangaFilter: GetBrowseMangaFilter,
     updateManga: UpdateManga,
     addTracks: AddTracks,
     getIncognitoState: GetIncognitoState,
@@ -79,6 +81,7 @@ class MangaDexFollowsViewModel(
     setMangaCategories = setMangaCategories,
     setMangaDefaultChapterFlags = setMangaDefaultChapterFlags,
     getManga = getManga,
+    getBrowseMangaFilter = getBrowseMangaFilter,
     updateManga = updateManga,
     addTracks = addTracks,
     getIncognitoState = getIncognitoState,
