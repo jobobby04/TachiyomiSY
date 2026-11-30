@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaRemoteUpdate
+import tachiyomi.domain.manga.model.MangaSyncRef
 import tachiyomi.domain.manga.model.MangaTombstoneKey
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.MangaUserInfoUpdate
@@ -77,6 +78,10 @@ interface MangaRepository {
     suspend fun getMangasToSync(removedSince: Long): List<Manga>
 
     suspend fun getMangasModifiedSince(since: Long): List<Manga>
+
+    suspend fun getMangaSyncRefs(removedSince: Long): List<MangaSyncRef>
+
+    suspend fun getMangasByIds(ids: Collection<Long>): List<Manga>
 
     suspend fun resetIsSyncing()
 

@@ -455,6 +455,26 @@ FROM manga
 WHERE user_favorite_at IS NOT NULL
 OR id IN (SELECT manga_id FROM library_removal WHERE removed_at >= :removedSince);
 
+getMangaSyncRefs:
+SELECT
+    M.id, M.source_id, M.remote_url,
+    (SELECT COUNT(*) FROM chapter C WHERE C.manga_id = M.id) AS chapter_count
+FROM manga M
+WHERE M.user_favorite_at IS NOT NULL
+OR M.id IN (SELECT manga_id FROM library_removal WHERE removed_at >= :removedSince);
+
+getMangasByIds:
+SELECT
+    id, source_id, remote_url, remote_title, remote_author, remote_artist, remote_description,
+    remote_genre, remote_status, remote_cover, remote_update_strategy, remote_memo,
+    user_favorite_at, user_notes, user_reader_flags, user_chapter_flags,
+    state_chapter_last_update, state_chapter_next_update, state_chapter_fetch_interval,
+    state_cover_last_modified, state_initialized,
+    state_last_modified_at, state_version, state_is_syncing,
+    user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status
+FROM manga
+WHERE id IN :ids;
+
 getMangasModifiedSince:
 SELECT
     M.id, M.source_id, M.remote_url, M.remote_title, M.remote_author, M.remote_artist,

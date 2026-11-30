@@ -27,6 +27,7 @@ import tachiyomi.domain.manga.model.MangaRemoteUpdate
 import tachiyomi.domain.manga.model.MangaTombstoneKey
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.MangaUserInfoUpdate
+import tachiyomi.domain.manga.model.MangaSyncRef
 import tachiyomi.domain.manga.model.MangaWithChapterCount
 import tachiyomi.domain.manga.repository.MangaRepository
 import kotlin.time.Clock
@@ -343,6 +344,22 @@ class MangaRepositoryImpl(
             .awaitAsList()
     }
 
+    override suspend fun getMangaSyncRefs(removedSince: Long): List<MangaSyncRef> {
+        return database.mangaQueries
+            .getMangaSyncRefs(removedSince) { id, sourceId, url, chapterCount ->
+                MangaSyncRef(id = id, sourceId = sourceId, url = url, chapterCount = chapterCount)
+            }
+            .awaitAsList()
+    }
+
+    override suspend fun getMangasByIds(ids: Collection<Long>): List<Manga> {
+        return ids.chunked(MANGA_IDS_PER_QUERY).flatMap { chunk ->
+            database.mangaQueries
+                .getMangasByIds(chunk, MangaMapper::mapManga)
+                .awaitAsList()
+        }
+    }
+
     override suspend fun resetIsSyncing() {
         database.mangaQueries.resetIsSyncing()
     }
@@ -382,3 +399,5 @@ class MangaRepositoryImpl(
     }
     // SY <--
 }
+
+private const val MANGA_IDS_PER_QUERY = 500
