@@ -100,7 +100,7 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
             notifier.showSyncError(e.message)
-            resultOf(outcomeOf(e), automatic) // try again next time
+            resultOf(outcomeOf(e), automatic)
         } finally {
             context.cancelNotification(Notifications.ID_RESTORE_PROGRESS)
         }

@@ -189,7 +189,6 @@ class SyncManager(
 
         if (remoteBackup == null) {
             logcat(LogPriority.DEBUG) { "Skip restore due to network issues" }
-            // should we call showSyncError?
             return outcomeOf(result.failure)
         }
 
@@ -201,7 +200,6 @@ class SyncManager(
                 deletions = remoteBackup.deletions,
             )
         ) {
-            // nothing changed
             logcat(LogPriority.DEBUG) { "Skip restore, nothing new on the remote" }
             if (result.protocolV2) syncPreferences.fullSyncRequested.set(result.fullRequested)
             finishWithSuccess(syncStart, "Sync completed successfully")
@@ -209,7 +207,6 @@ class SyncManager(
         }
 
         if (!result.protocolV2) {
-            // Stop the sync early if the remote backup is null or empty
             if (remoteBackup.backupManga.isEmpty() &&
                 remoteBackup.backupCategories.isEmpty() &&
                 remoteBackup.backupSources.isEmpty()
@@ -218,9 +215,7 @@ class SyncManager(
                 return SyncOutcome.FAILED
             }
 
-            // Check if it's first sync based on lastSyncTimestamp
             if (syncPreferences.lastSyncTimestamp.get() == 0L && databaseManga.isNotEmpty()) {
-                // It's first sync no need to restore data. (just update remote data)
                 finishWithSuccess(syncStart, "Updated remote data successfully")
                 return SyncOutcome.COMPLETED
             }
@@ -241,15 +236,12 @@ class SyncManager(
             }
 
             ApplyOutcome.APPLIED -> {
-                // update the sync timestamp
                 syncPreferences.lastSyncTimestamp.set(Date().time)
                 syncPreferences.lastPushedAt.set(syncStart)
                 SyncOutcome.COMPLETED
             }
 
             ApplyOutcome.RESTORE_FAILED -> {
-                // The cursor already advanced past the data that failed to apply, so
-                // ask the server for everything on the next run to self-heal.
                 syncPreferences.fullSyncRequested.set(true)
                 notifier.showSyncError("Failed to apply synced data; will retry with a full sync")
                 logcat(LogPriority.ERROR) { "Sync restore failed; requesting full sync on next run" }
@@ -330,8 +322,6 @@ class SyncManager(
         syncOptions: SyncSettings,
     ): ApplyOutcome {
         // SY -->
-        // A delta lists its tombstones explicitly; a server that does not send the list conveys a library
-        // removal only by leaving the manga out of a full snapshot, so fall back to that heuristic there.
         if (remoteBackup.deletions.isNotEmpty()) {
             val skippedKinds = applyDeletions(
                 plan = deletionPlan(remoteBackup.deletions),
@@ -348,8 +338,6 @@ class SyncManager(
                 }
             }
         } else {
-            // The server applied tombstones elsewhere: a full snapshot is the whole remote library and every
-            // manga it sends carries its complete remaining history, so anything missing is gone everywhere.
             applyServerTombstones(
                 remote = remoteBackup,
                 uploaded = backup.backupManga,
@@ -362,13 +350,11 @@ class SyncManager(
         // SY <--
 
         val changedManga = mangaToRestore(remoteBackup)
-        // the restore below may not run, so its reset of the sync flag cannot be relied on
         syncRepository.resetMangaSyncing()
 
         val newSyncData = backup.copy(
             backupManga = changedManga,
             backupCategories = remoteBackup.backupCategories,
-            // a v2 delta only carries changed sources
             backupSources = remoteBackup.backupSources.ifEmpty { backup.backupSources },
             backupPreferences = remoteBackup.backupPreferences,
             backupSourcePreferences = remoteBackup.backupSourcePreferences,
@@ -381,7 +367,6 @@ class SyncManager(
 
         val hasMangaChanges = changedManga.isNotEmpty()
         val hasCategoryChanges = categoriesDiffer(backup.backupCategories, remoteBackup.backupCategories)
-        // a v2 delta leaves out the sections nothing changed in; an absent section is not a change
         val hasSourceChanges = newSyncData.backupSources != backup.backupSources
         val hasPreferenceChanges = remoteBackup.backupPreferences.isNotEmpty() &&
             remoteBackup.backupPreferences != backup.backupPreferences
@@ -402,7 +387,7 @@ class SyncManager(
         if (syncOptions.categories) {
             val mergedUids = newSyncData.backupCategories.map { it.uid }.toSet()
             val mergedNames = newSyncData.backupCategories.map { it.name }.toSet()
-            val localCategories = getCategories.await().filterNot { it.id == 0L } // Exclude system category
+            val localCategories = getCategories.await().filterNot { it.id == 0L }
             val categoriesToDelete = localCategories.filter {
                 it.uid !in mergedUids && it.name !in mergedNames
             }
@@ -413,7 +398,6 @@ class SyncManager(
         }
 
         if (newSyncData.hasNothingToRestore()) {
-            // the category deletions above were the whole change; an empty backup cannot be decoded
             return ApplyOutcome.NOTHING_TO_APPLY
         }
 
@@ -421,8 +405,6 @@ class SyncManager(
         logcat(LogPriority.DEBUG) { "Got Backup Uri: $backupUri" }
         if (backupUri == null) return ApplyOutcome.NOT_WRITTEN
 
-        // Await the apply so a failed restore fails the sync instead of
-        // silently reporting success with nothing written.
         val applied = BackupRestoreWorker.startAndAwaitSuccess(
             context.workManager,
             backupUri,
