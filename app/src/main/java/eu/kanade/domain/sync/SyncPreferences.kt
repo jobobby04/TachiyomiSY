@@ -39,6 +39,7 @@ class SyncPreferences(
         Preference.appStateKey("sync_full_requested"),
         false,
     )
+    val fullSyncRun: Preference<String> = preferenceStore.getString(Preference.appStateKey("sync_full_run"), "")
     val serverSupportsV2: Preference<Boolean> = preferenceStore.getBoolean(
         Preference.appStateKey("sync_server_supports_v2"),
         false,
@@ -82,6 +83,11 @@ class SyncPreferences(
         }
 
         return uniqueID
+    }
+
+    fun recordMergeAnswer(cursor: Long) {
+        fullSyncRequested.set(true)
+        syncCursor.set(cursor)
     }
 
     fun isSyncEnabled(): Boolean {
