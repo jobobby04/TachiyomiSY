@@ -681,7 +681,7 @@ object SettingsDataScreen : SearchableSettings {
 
         val qrScanLauncher = rememberLauncherForActivityResult(ScanContract()) {
             if (it.contents != null && it.contents.isNotEmpty()) {
-                syncPreferences.clientAPIKey.set(it.contents)
+                syncPreferences.clientAPIKey.set(it.contents.trim())
             }
         }
         val context = LocalContext.current
@@ -717,7 +717,7 @@ object SettingsDataScreen : SearchableSettings {
                     title = stringResource(SYMR.strings.pref_sync_api_key),
                     subtitle = stringResource(SYMR.strings.pref_sync_api_key_summ),
                     onConfirm = {
-                        syncPreferences.clientAPIKey.set(it)
+                        syncPreferences.clientAPIKey.set(it.trim())
                         true
                     },
                     icon = null,

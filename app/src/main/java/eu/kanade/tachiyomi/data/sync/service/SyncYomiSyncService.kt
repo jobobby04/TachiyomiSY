@@ -132,7 +132,7 @@ class SyncYomiSyncService(
             val run = runner.run(
                 PartsRunSetup(
                     host = syncPreferences.clientHost.get(),
-                    apiKeyDigest = apiKeyDigest(syncPreferences.clientAPIKey.get()),
+                    apiKeyDigest = apiKeyDigest(syncPreferences.clientAPIKey.get().trim()),
                     serverParts = serverParts,
                     startedAt = startedAt,
                 ),
