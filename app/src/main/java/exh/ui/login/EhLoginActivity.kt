@@ -17,6 +17,7 @@ import dev.zacsweers.metro.Inject
 import eu.kanade.presentation.webview.EhLoginWebViewScreen
 import eu.kanade.presentation.webview.components.IgneousDialog
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.base.activity.BaseActivity
 import eu.kanade.tachiyomi.util.system.WebViewUtil
 import eu.kanade.tachiyomi.util.system.toast
@@ -38,6 +39,8 @@ class EhLoginActivity : BaseActivity() {
     private val graph: AppGraph by lazy { metroGraph() }
 
     @Inject private lateinit var exhPreferences: ExhPreferences
+
+    @Inject private lateinit var network: NetworkHelper
 
     override fun onCreate(savedInstanceState: Bundle?) {
         graph.inject(this)
@@ -69,6 +72,7 @@ class EhLoginActivity : BaseActivity() {
 
             EhLoginWebViewScreen(
                 onUp = { finish() },
+                userAgent = network.defaultUserAgentProvider(),
                 onPageFinished = { view, url -> onPageFinished(view, url, igneous) },
                 onClickRecheckLoginStatus = ::recheckLoginStatus,
                 onClickAlternateLoginPage = ::alternateLoginPage,

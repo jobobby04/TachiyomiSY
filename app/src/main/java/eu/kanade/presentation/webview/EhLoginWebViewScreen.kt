@@ -37,6 +37,7 @@ import com.kevinnzou.web.rememberWebViewState
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.util.system.setDefaultSettings
+import eu.kanade.tachiyomi.util.system.setUserAgent
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.rounded.Close
 import tachiyomi.i18n.MR
@@ -51,6 +52,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 @Composable
 fun EhLoginWebViewScreen(
     onUp: () -> Unit,
+    userAgent: String,
     onPageFinished: (view: WebView, url: String) -> Unit,
     onClickRecheckLoginStatus: (loadUrl: (String) -> Unit) -> Unit,
     onClickAlternateLoginPage: (loadUrl: (String) -> Unit) -> Unit,
@@ -126,6 +128,8 @@ fun EhLoginWebViewScreen(
                         .padding(bottom = 48.dp),
                     onCreated = { webView ->
                         webView.setDefaultSettings()
+                        // The one E-Hentai requests are sent with, so the session is made with the user agent it's used with
+                        webView.setUserAgent(userAgent)
 
                         // Debug mode (chrome://inspect/#devices)
                         if (BuildConfig.DEBUG &&
