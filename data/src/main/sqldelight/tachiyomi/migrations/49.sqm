@@ -1,0 +1,3 @@
+CREATE INDEX chapter_read_progress_manga_id_index
+ON chapter(manga_id)
+WHERE user_read = 1 OR user_last_page_read != 0;
