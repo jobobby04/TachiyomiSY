@@ -3,10 +3,13 @@ package eu.kanade.tachiyomi.data.sync
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
@@ -86,9 +89,10 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
 
         setForegroundSafely()
 
+        val automatic = tags.contains(TAG_AUTO)
         return try {
-            SyncManager(context, mangaRepository, chapterRepository, historyRepository, categoryRepository, syncRepository, syncPreferences, json, protoBuf, getCategories, backupCreatorFactory, notifier, mangaRestorerFactory).syncData()
-            Result.success()
+            val outcome = SyncManager(context, mangaRepository, chapterRepository, historyRepository, categoryRepository, syncRepository, syncPreferences, json, protoBuf, getCategories, backupCreatorFactory, notifier, mangaRestorerFactory).syncData()
+            resultOf(outcome, automatic)
         } catch (e: OutOfMemoryError) {
             logcat(LogPriority.ERROR, e)
             notifier.showSyncError("Not enough memory to sync this library")
@@ -96,11 +100,14 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
             notifier.showSyncError(e.message)
-            Result.success() // try again next time
+            resultOf(outcomeOf(e), automatic) // try again next time
         } finally {
             context.cancelNotification(Notifications.ID_RESTORE_PROGRESS)
         }
     }
+
+    private fun resultOf(outcome: SyncOutcome, automatic: Boolean): Result =
+        if (shouldRetrySync(outcome, automatic, runAttemptCount)) Result.retry() else Result.success()
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
         return ForegroundInfo(
@@ -118,6 +125,7 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
         private const val TAG_JOB = "SyncDataJob"
         private const val TAG_AUTO = "$TAG_JOB:auto"
         const val TAG_MANUAL = "$TAG_JOB:manual"
+        private const val BACKOFF_DELAY_MINUTES = 1L
 
         suspend fun isRunning(context: Context): Boolean {
             return context.workManager.isRunning(TAG_JOB)
@@ -134,6 +142,8 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
                     10,
                     TimeUnit.MINUTES,
                 )
+                    .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_DELAY_MINUTES, TimeUnit.MINUTES)
                     .addTag(TAG_JOB)
                     .addTag(TAG_AUTO)
                     .build()

@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.sync
 import android.content.Context
 import android.net.Uri
 import eu.kanade.domain.sync.SyncPreferences
+import eu.kanade.domain.sync.models.SyncSettings
 import eu.kanade.tachiyomi.data.backup.create.BackupCreator
 import eu.kanade.tachiyomi.data.backup.create.BackupOptions
 import eu.kanade.tachiyomi.data.backup.models.Backup
@@ -16,6 +17,7 @@ import eu.kanade.tachiyomi.data.sync.service.SyncData
 import eu.kanade.tachiyomi.data.sync.service.SyncResult
 import eu.kanade.tachiyomi.data.sync.service.SyncYomiSyncService
 import eu.kanade.tachiyomi.util.system.workManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.toList
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -80,7 +82,7 @@ class SyncManager(
      * This function retrieves local data (favorites, manga, extensions, and categories)
      * from the database using the BackupManager, then synchronizes the data with a sync service.
      */
-    suspend fun syncData() {
+    suspend fun syncData(): SyncOutcome {
         // Epoch seconds. Everything modified before this instant is in this upload; the next delta starts here.
         val syncStart = Clock.System.now().epochSeconds
 
@@ -136,9 +138,18 @@ class SyncManager(
         val full = try {
             syncService?.needsFullSync() ?: true
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logcat(LogPriority.ERROR, e) { "Failed to probe sync server" }
             notifier.showSyncError(e.message)
-            return
+            return outcomeOf(e)
+        }
+        val serverParts = try {
+            if (full) (syncService as? SyncYomiSyncService)?.suggestedParts() else null
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            logcat(LogPriority.ERROR, e) { "Failed to read sync server capabilities" }
+            notifier.showSyncError(e.message)
+            return outcomeOf(e)
         }
 
         // SY -->
@@ -152,6 +163,10 @@ class SyncManager(
             historyRepository.clearAllPendingHistoryDeletions()
         }
         // SY <--
+
+        if (serverParts != null && syncService is SyncYomiSyncService) {
+            return syncInParts(syncService, serverParts, syncStart, syncOptions, backupOptions)
+        }
 
         val databaseManga = if (full) {
             getAllMangaThatNeedsSync()
@@ -183,13 +198,13 @@ class SyncManager(
             backup = backup,
         )
 
-        val result: SyncResult = syncService?.doSync(syncData, full) ?: return
+        val result: SyncResult = syncService?.doSync(syncData, full) ?: return SyncOutcome.FAILED
         val remoteBackup = result.backup
 
         if (remoteBackup == null) {
             logcat(LogPriority.DEBUG) { "Skip restore due to network issues" }
             // should we call showSyncError?
-            return
+            return outcomeOf(result.failure)
         }
 
         if (
@@ -202,10 +217,132 @@ class SyncManager(
         ) {
             // nothing changed
             logcat(LogPriority.DEBUG) { "Skip restore, nothing new on the remote" }
+            if (result.protocolV2) syncPreferences.fullSyncRequested.set(result.fullRequested)
             finishWithSuccess(syncStart, "Sync completed successfully")
-            return
+            return SyncOutcome.COMPLETED
         }
 
+        if (!result.protocolV2) {
+            // Stop the sync early if the remote backup is null or empty
+            if (remoteBackup.backupManga.isEmpty() &&
+                remoteBackup.backupCategories.isEmpty() &&
+                remoteBackup.backupSources.isEmpty()
+            ) {
+                notifier.showSyncError("No data found on remote server.")
+                return SyncOutcome.FAILED
+            }
+
+            // Check if it's first sync based on lastSyncTimestamp
+            if (syncPreferences.lastSyncTimestamp.get() == 0L && databaseManga.isNotEmpty()) {
+                // It's first sync no need to restore data. (just update remote data)
+                finishWithSuccess(syncStart, "Updated remote data successfully")
+                return SyncOutcome.COMPLETED
+            }
+        }
+
+        val outcome = if (result.protocolV2) {
+            syncPreferences.settlingMergeAnswer(result.fullRequested) {
+                applyRemote(remoteBackup, backup, full, result.protocolV2, syncOptions)
+            }
+        } else {
+            applyRemote(remoteBackup, backup, full, result.protocolV2, syncOptions)
+        }
+
+        return when (outcome) {
+            ApplyOutcome.NOTHING_TO_APPLY -> {
+                finishWithSuccess(syncStart, "Sync completed successfully")
+                SyncOutcome.COMPLETED
+            }
+
+            ApplyOutcome.APPLIED -> {
+                // update the sync timestamp
+                syncPreferences.lastSyncTimestamp.set(Date().time)
+                syncPreferences.lastPushedAt.set(syncStart)
+                SyncOutcome.COMPLETED
+            }
+
+            ApplyOutcome.RESTORE_FAILED -> {
+                // The cursor already advanced past the data that failed to apply, so
+                // ask the server for everything on the next run to self-heal.
+                syncPreferences.fullSyncRequested.set(true)
+                notifier.showSyncError("Failed to apply synced data; will retry with a full sync")
+                logcat(LogPriority.ERROR) { "Sync restore failed; requesting full sync on next run" }
+                SyncOutcome.FAILED
+            }
+
+            ApplyOutcome.NOT_WRITTEN -> {
+                logcat(LogPriority.ERROR) { "Failed to write sync data to file" }
+                SyncOutcome.FAILED
+            }
+        }
+    }
+
+    private suspend fun syncInParts(
+        service: SyncYomiSyncService,
+        serverParts: Int,
+        syncStart: Long,
+        syncOptions: SyncSettings,
+        backupOptions: BackupOptions,
+    ): SyncOutcome {
+        val library = PartedLibrary(
+            refs = mangaRepository.getMangaSyncRefs(syncPreferences.lastPushedAt.get()),
+            loadManga = mangaRepository::getMangasByIds,
+            backupManga = { backupCreator.backupMangas(it, backupOptions).toList() },
+            categories = { backupCreator.backupCategories(backupOptions) },
+            settings = { sourceIds ->
+                Backup(
+                    backupSources = backupCreator.backupSources(sourceIds),
+                    backupPreferences = backupCreator.backupAppPreferences(backupOptions),
+                    backupSourcePreferences = backupCreator.backupSourcePreferences(backupOptions),
+                    backupExtensionStores = backupCreator.backupExtensionStores(backupOptions),
+
+                    // SY -->
+                    backupSavedSearches = backupCreator.backupSavedSearches(backupOptions),
+                    // SY <--
+                )
+            },
+        )
+
+        val run = service.doSyncInParts(
+            library = library,
+            applier = { part -> applyPart(part, syncOptions) },
+            serverParts = serverParts,
+            startedAt = syncStart,
+        ).getOrElse { return outcomeOf(it) }
+
+        finishWithSuccess(run.startedAt, "Sync completed successfully")
+        return SyncOutcome.COMPLETED
+    }
+
+    private suspend fun applyPart(part: AppliedPart, syncOptions: SyncSettings) {
+        val remote = part.answer.backup
+        val skip = skipRemoteResponse(
+            ownBackup = false,
+            protocolV2 = true,
+            changed = part.answer.changed,
+            deletions = remote.deletions,
+        )
+        if (skip) return
+
+        val outcome = applyRemote(
+            remoteBackup = remote,
+            backup = part.uploaded,
+            completeLibrary = part.answer.isCompleteLibrary(requestedFull = true),
+            protocolV2 = true,
+            syncOptions = syncOptions,
+        )
+        if (!outcome.isSettled) {
+            throw SyncApplyException("Failed to apply synced data; the next sync resumes where this one stopped")
+        }
+    }
+
+    private suspend fun applyRemote(
+        remoteBackup: Backup,
+        backup: Backup,
+        completeLibrary: Boolean,
+        protocolV2: Boolean,
+        syncOptions: SyncSettings,
+    ): ApplyOutcome {
         // SY -->
         // A delta lists its tombstones explicitly; a server that does not send the list conveys a library
         // removal only by leaving the manga out of a full snapshot, so fall back to that heuristic there.
@@ -229,32 +366,14 @@ class SyncManager(
             // manga it sends carries its complete remaining history, so anything missing is gone everywhere.
             applyServerTombstones(
                 remote = remoteBackup,
-                uploaded = backupManga,
-                full = full,
-                protocolV2 = result.protocolV2,
+                uploaded = backup.backupManga,
+                full = completeLibrary,
+                protocolV2 = protocolV2,
                 librarySyncEnabled = syncOptions.libraryEntries,
                 historySyncEnabled = syncOptions.history,
             )
         }
         // SY <--
-
-        if (!result.protocolV2) {
-            // Stop the sync early if the remote backup is null or empty
-            if (remoteBackup.backupManga.isEmpty() &&
-                remoteBackup.backupCategories.isEmpty() &&
-                remoteBackup.backupSources.isEmpty()
-            ) {
-                notifier.showSyncError("No data found on remote server.")
-                return
-            }
-
-            // Check if it's first sync based on lastSyncTimestamp
-            if (syncPreferences.lastSyncTimestamp.get() == 0L && databaseManga.isNotEmpty()) {
-                // It's first sync no need to restore data. (just update remote data)
-                finishWithSuccess(syncStart, "Updated remote data successfully")
-                return
-            }
-        }
 
         val changedManga = mangaToRestore(remoteBackup)
         // the restore below may not run, so its reset of the sync flag cannot be relied on
@@ -291,9 +410,7 @@ class SyncManager(
             !hasPreferenceChanges && !hasSourcePreferenceChanges &&
             !hasExtensionRepoChanges && !hasSavedSearchChanges
         ) {
-            // update the sync timestamp
-            finishWithSuccess(syncStart, "Sync completed successfully")
-            return
+            return ApplyOutcome.NOTHING_TO_APPLY
         }
 
         if (syncOptions.categories) {
@@ -311,44 +428,31 @@ class SyncManager(
 
         if (newSyncData.hasNothingToRestore()) {
             // the category deletions above were the whole change; an empty backup cannot be decoded
-            finishWithSuccess(syncStart, "Sync completed successfully")
-            return
+            return ApplyOutcome.NOTHING_TO_APPLY
         }
 
         val backupUri = writeSyncDataToCache(context, newSyncData)
         logcat(LogPriority.DEBUG) { "Got Backup Uri: $backupUri" }
-        if (backupUri != null) {
-            // Await the apply so a failed restore fails the sync instead of
-            // silently reporting success with nothing written.
-            val applied = BackupRestoreWorker.startAndAwaitSuccess(
-                context.workManager,
-                backupUri,
-                sync = true,
-                options = RestoreOptions(
-                    appSettings = syncOptions.appSettings,
-                    sourceSettings = syncOptions.sourceSettings,
-                    libraryEntries = syncOptions.libraryEntries,
-                    categories = syncOptions.categories,
-                    extensionStores = syncOptions.extensionStores,
-                    // SY -->
-                    savedSearches = syncOptions.savedSearches,
-                    // SY <--
-                ),
-            )
-            if (applied) {
-                // update the sync timestamp
-                syncPreferences.lastSyncTimestamp.set(Date().time)
-                syncPreferences.lastPushedAt.set(syncStart)
-            } else {
-                // The cursor already advanced past the data that failed to apply, so
-                // ask the server for everything on the next run to self-heal.
-                syncPreferences.fullSyncRequested.set(true)
-                notifier.showSyncError("Failed to apply synced data; will retry with a full sync")
-                logcat(LogPriority.ERROR) { "Sync restore failed; requesting full sync on next run" }
-            }
-        } else {
-            logcat(LogPriority.ERROR) { "Failed to write sync data to file" }
-        }
+        if (backupUri == null) return ApplyOutcome.NOT_WRITTEN
+
+        // Await the apply so a failed restore fails the sync instead of
+        // silently reporting success with nothing written.
+        val applied = BackupRestoreWorker.startAndAwaitSuccess(
+            context.workManager,
+            backupUri,
+            sync = true,
+            options = RestoreOptions(
+                appSettings = syncOptions.appSettings,
+                sourceSettings = syncOptions.sourceSettings,
+                libraryEntries = syncOptions.libraryEntries,
+                categories = syncOptions.categories,
+                extensionStores = syncOptions.extensionStores,
+                // SY -->
+                savedSearches = syncOptions.savedSearches,
+                // SY <--
+            ),
+        )
+        return if (applied) ApplyOutcome.APPLIED else ApplyOutcome.RESTORE_FAILED
     }
 
     /**
