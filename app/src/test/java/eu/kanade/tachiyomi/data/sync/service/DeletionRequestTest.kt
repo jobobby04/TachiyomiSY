@@ -39,8 +39,8 @@ class DeletionRequestTest {
         mangas: List<String> = emptyList(),
         histories: List<PendingHistoryDeletion> = emptyList(),
     ): String = json.encodeToString(
-        SyncYomiSyncService.Deletions.serializer(),
-        SyncYomiSyncService.Deletions(deletionItems(chapters, mangas, histories)),
+        Deletions.serializer(),
+        Deletions(deletionItems(chapters, mangas, histories)),
     )
 
     @Test

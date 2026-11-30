@@ -17,16 +17,17 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class SyncYomiApiTest {
 
     private val paused = mutableListOf<Duration>()
 
-    private fun api(server: FakeSyncServer) = SyncYomiApi(
+    private fun api(server: FakeSyncServer, apiKey: String = "secret") = SyncYomiApi(
         http = RetryingHttp(server.client, listOf(5.seconds, 20.seconds)) { paused += it },
         host = "http://sync.example",
-        apiKey = "secret",
+        apiKey = apiKey,
         deviceId = "device-1",
         deviceName = "Pixel",
         protoBuf = ProtoBuf,
@@ -251,5 +252,121 @@ class SyncYomiApiTest {
         assertNull(PartSpec.parse(null))
         assertNull(PartSpec.parse("3"))
         assertNull(PartSpec.parse("a/b"))
+    }
+
+    private val items = listOf(DeletionItem("chapter", "1|/m\u001f/c"), DeletionItem("manga", "1|/n"))
+
+    @Test
+    fun `a merge redirected elsewhere fails without naming the target`() = runTest {
+        val server = FakeSyncServer(reply(302, "", mapOf("Location" to "https://evil.example/steal")))
+
+        val failure = runCatching { api(server).merge(MergeRequest(backup(), cursor = 1, full = false)) }
+            .exceptionOrNull() as SyncYomiException
+
+        assertEquals(302, failure.code)
+        assertTrue(failure.message!!.contains("redirect"))
+        assertFalse(failure.message!!.contains("evil.example"))
+        assertEquals(1, server.requests.size)
+    }
+
+    @Test
+    fun `capabilities redirected elsewhere fail with the same message`() = runTest {
+        val server = FakeSyncServer(reply(301, "", mapOf("Location" to "https://evil.example/")))
+
+        val failure = runCatching { api(server).capabilities() }.exceptionOrNull() as SyncYomiException
+
+        assertTrue(failure.message!!.contains("redirect"))
+        assertFalse(failure.message!!.contains("evil.example"))
+    }
+
+    @Test
+    fun `an error shows its code and at most 200 characters of the body`() = runTest {
+        val server = FakeSyncServer(reply(400, "e".repeat(5_000)))
+
+        val failure = runCatching { api(server).merge(MergeRequest(backup(), cursor = 1, full = false)) }
+            .exceptionOrNull()
+
+        assertEquals("Failed to sync: 400 " + "e".repeat(200), failure!!.message)
+    }
+
+    @Test
+    fun `an api key with a stray newline is trimmed before it is sent`() = runTest {
+        val server = FakeSyncServer(reply(200, encoded(backup()), answerHeaders()))
+
+        api(server, apiKey = "  secret\n").merge(MergeRequest(backup(), cursor = 1, full = false))
+
+        assertEquals("secret", server.requests.single().headers["X-API-Token"])
+    }
+
+    @Test
+    fun `an api key that cannot be a header fails without repeating the key`() = runTest {
+        val server = FakeSyncServer(reply(200))
+
+        val failure = runCatching { api(server, apiKey = "to\u0000ken").capabilities() }.exceptionOrNull()
+
+        assertTrue(failure is SyncYomiException)
+        assertFalse(failure!!.message!!.contains("to"))
+        assertTrue(server.requests.isEmpty())
+    }
+
+    @Test
+    fun `merges get 15 minutes and the other calls one minute`() = runTest {
+        val server = FakeSyncServer(
+            reply(200, encoded(backup()), answerHeaders()),
+            reply(200, "{}"),
+            reply(200, "{}"),
+            reply(200),
+        )
+        val api = api(server)
+
+        api.merge(MergeRequest(backup(), cursor = 1, full = false))
+        api.capabilities()
+        api.postDeletions(items)
+        api.postEvent("{}")
+
+        assertEquals(listOf(15.minutes, 1.minutes, 1.minutes, 1.minutes), server.callTimeouts)
+    }
+
+    @Test
+    fun `deletions the server counted in full are confirmed`() = runTest {
+        val server = FakeSyncServer(reply(200, """{"acknowledged":2,"applied":2}"""))
+
+        val result = api(server).postDeletions(items)
+
+        assertEquals(DeletionsResult.CONFIRMED, result)
+        assertEquals("http://sync.example/api/sync/v2/deletions", server.requests.single().url.toString())
+    }
+
+    @Test
+    fun `deletions a server of the legacy shape did not count are only accepted`() = runTest {
+        val server = FakeSyncServer(reply(200, "{}"))
+
+        assertEquals(DeletionsResult.ACCEPTED, api(server).postDeletions(items))
+    }
+
+    @Test
+    fun `deletions the server refused are rejected and not retried on a client error`() = runTest {
+        val server = FakeSyncServer(reply(404))
+
+        assertEquals(DeletionsResult.REJECTED, api(server).postDeletions(items))
+        assertEquals(1, server.requests.size)
+    }
+
+    @Test
+    fun `deletions are retried after a server error`() = runTest {
+        val server = FakeSyncServer(reply(500), reply(200, """{"acknowledged":2,"applied":2}"""))
+
+        assertEquals(DeletionsResult.CONFIRMED, api(server).postDeletions(items))
+        assertEquals(2, server.requests.size)
+    }
+
+    @Test
+    fun `an event is sent once even when the server fails`() = runTest {
+        val server = FakeSyncServer(reply(500), reply(200))
+
+        api(server).postEvent("""{"event":"SYNC_STARTED"}""")
+
+        assertEquals(1, server.requests.size)
+        assertEquals("http://sync.example/api/sync/event", server.requests.single().url.toString())
     }
 }

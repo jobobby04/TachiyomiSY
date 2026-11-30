@@ -23,7 +23,6 @@ import eu.kanade.tachiyomi.network.await
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -41,7 +40,6 @@ import tachiyomi.domain.history.model.PendingHistoryDeletion
 import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.i18n.MR
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * SY-specific file
@@ -57,10 +55,6 @@ class SyncYomiSyncService(
     private val historyRepository: HistoryRepository,
     // SY <--
 ) : SyncService(context, json, syncPreferences) {
-
-    private companion object {
-        val EVENT_TIMEOUT = 10.seconds
-    }
 
     private val http = RetryingHttp(SyncHttpClient.shared)
 
@@ -96,17 +90,6 @@ class SyncYomiSyncService(
         SYNC_ERROR,
         SYNC_CANCELLED,
     }
-
-    @Serializable
-    internal data class DeletionItem(
-        val kind: String,
-        val key: String,
-        @EncodeDefault(EncodeDefault.Mode.NEVER)
-        val at: Long = 0,
-    )
-
-    @Serializable
-    internal data class Deletions(val items: List<DeletionItem> = emptyList())
 
     override suspend fun doSync(syncData: SyncData, full: Boolean): SyncResult {
         reportSyncEvent(SyncEventStatus.SYNC_STARTED)
@@ -286,17 +269,11 @@ class SyncYomiSyncService(
     private suspend fun readCapabilities(): Capabilities =
         capabilities ?: api.capabilities().also { capabilities = it }
 
-    private fun baseHeaders(apiKey: String): Headers.Builder = Headers.Builder()
-        .add("X-API-Token", apiKey)
-        .add("X-Device-ID", syncPreferences.uniqueDeviceID())
-        .add("X-Device-Name", Build.MODEL)
-
     private suspend fun pullSyncData(): Pair<SyncData?, String> {
         val host = syncPreferences.clientHost.get()
-        val apiKey = syncPreferences.clientAPIKey.get()
         val downloadUrl = "$host/api/sync/content"
 
-        val headersBuilder = baseHeaders(apiKey)
+        val headersBuilder = api.baseHeaders()
         val lastETag = syncPreferences.lastSyncEtag.get()
         if (lastETag != "") {
             headersBuilder.add("If-None-Match", lastETag)
@@ -308,7 +285,7 @@ class SyncYomiSyncService(
             headers = headers,
         )
 
-        val response = SyncHttpClient.shared.newCall(downloadRequest).await()
+        val response = http.sendOnce(downloadRequest, LONG_CALL_TIMEOUT)
 
         if (response.code == HttpStatus.SC_NOT_MODIFIED) {
             // not modified
@@ -326,7 +303,7 @@ class SyncYomiSyncService(
             val newETag = response.headers["ETag"]
                 .takeIf { it?.isNotEmpty() == true } ?: throw SyncYomiException("Missing ETag")
 
-            val byteArray = response.body.bytes()
+            val byteArray = response.body
 
             return try {
                 val backup = protoBuf.decodeFromByteArray(Backup.serializer(), byteArray)
@@ -340,10 +317,9 @@ class SyncYomiSyncService(
                 Pair(null, "")
             }
         } else {
-            val responseBody = response.body.string()
-            notifier.showSyncError("Failed to download sync data: $responseBody")
-            logcat(LogPriority.ERROR) { "SyncError: $responseBody" }
-            throw SyncYomiException("Failed to download sync data: $responseBody")
+            logcat(LogPriority.ERROR) { "SyncError: ${response.text()}" }
+            notifier.showSyncError("Failed to download sync data: ${response.preview()}")
+            throw SyncYomiException("Failed to download sync data: ${response.preview()}", response.code)
         }
     }
 
@@ -354,10 +330,9 @@ class SyncYomiSyncService(
         val backup = syncData.backup ?: return true
 
         val host = syncPreferences.clientHost.get()
-        val apiKey = syncPreferences.clientAPIKey.get()
         val uploadUrl = "$host/api/sync/content"
 
-        val headersBuilder = baseHeaders(apiKey).add("Content-Encoding", "gzip")
+        val headersBuilder = api.baseHeaders().add("Content-Encoding", "gzip")
         if (eTag.isNotEmpty()) {
             headersBuilder.add("If-Match", eTag)
         }
@@ -374,7 +349,7 @@ class SyncYomiSyncService(
             body = body,
         )
 
-        val response = SyncHttpClient.shared.newCall(uploadRequest).await()
+        val response = http.sendOnce(uploadRequest, LONG_CALL_TIMEOUT)
 
         if (response.isSuccessful) {
             val newETag = response.headers["ETag"]
@@ -387,9 +362,8 @@ class SyncYomiSyncService(
             logcat(LogPriority.DEBUG) { "SyncYomi sync failed with 412" }
             return false
         } else {
-            val responseBody = response.body.string()
-            notifier.showSyncError("Failed to upload sync data: $responseBody")
-            logcat(LogPriority.ERROR) { "SyncError: $responseBody" }
+            logcat(LogPriority.ERROR) { "SyncError: ${response.text()}" }
+            notifier.showSyncError("Failed to upload sync data: ${response.preview()}")
             return false
         }
     }
@@ -397,12 +371,6 @@ class SyncYomiSyncService(
     private suspend fun reportSyncEvent(event: SyncEventStatus, message: String? = null) {
         withContext(NonCancellable) {
             try {
-                val host = syncPreferences.clientHost.get()
-                val apiKey = syncPreferences.clientAPIKey.get()
-                val url = "$host/api/sync/event"
-
-                val headers = baseHeaders(apiKey).build()
-
                 val bodyObj = SyncEvent(
                     event = event,
                     deviceId = syncPreferences.uniqueDeviceID(),
@@ -410,16 +378,7 @@ class SyncYomiSyncService(
                     message = message,
                 )
 
-                val jsonBody = json.encodeToString(SyncEvent.serializer(), bodyObj)
-                val requestBody = jsonBody.toRequestBody("application/json; charset=utf-8".toMediaType())
-
-                val request = POST(
-                    url = url,
-                    headers = headers,
-                    body = requestBody,
-                )
-
-                withTimeout(EVENT_TIMEOUT) { SyncHttpClient.shared.newCall(request).await().close() }
+                api.postEvent(json.encodeToString(SyncEvent.serializer(), bodyObj))
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR) { "Failed to report sync event: ${e.message}" }
             }
@@ -441,33 +400,24 @@ class SyncYomiSyncService(
 
         val items = deletionItems(chapters, manga, history)
 
-        val answer = try {
-            api.postDeletions(
-                json
-                    .encodeToString(Deletions.serializer(), Deletions(items))
-                    .toRequestBody("application/json; charset=utf-8".toMediaType()),
-            )
+        val result = try {
+            api.postDeletions(items)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             logcat(LogPriority.WARN) { "SyncYomi v2 deletions not sent: ${e.message}" }
             return
         }
-        // SY -->
-        // The body is read, not just the status: a server that predates the `items` shape answers 2xx
-        // and processes none of them.
-        if (!answer.isSuccessful) {
-            logcat(LogPriority.WARN) { "SyncYomi v2 deletions not applied: ${answer.code}" }
+        if (result == DeletionsResult.REJECTED) {
+            logcat(LogPriority.WARN) { "SyncYomi v2 deletions not applied" }
             return
         }
-        val body = answer.text()
-        // SY <--
         // Only drop the keys that were sent; anything queued during the request stays pending.
         syncPreferences.forgetDeletedChapters(chapters)
         syncPreferences.forgetDeletedManga(manga)
         // SY -->
         if (history.isNotEmpty()) {
-            if (deletionCoversEveryItem(body, items.size)) {
+            if (result == DeletionsResult.CONFIRMED) {
                 // Only the rows of this request: one queued while it was in flight stays for the next run.
                 historyRepository.clearPendingHistoryDeletion(history.map { it.id })
             } else {
@@ -480,56 +430,4 @@ class SyncYomiSyncService(
         // SY <--
         logcat(LogPriority.DEBUG) { "SyncYomi v2 deletions applied: ${items.size} items" }
     }
-}
-
-/**
- * The `/v2/deletions` items for the three pending queues. A history entry carries the removal time it was queued
- * with as `at` in Unix seconds; a chapter or manga tombstone carries none.
- */
-internal fun deletionItems(
-    chapters: Collection<String>,
-    mangas: Collection<String>,
-    histories: List<PendingHistoryDeletion>,
-): List<SyncYomiSyncService.DeletionItem> =
-    chapters.map { SyncYomiSyncService.DeletionItem("chapter", it) } +
-        mangas.map { SyncYomiSyncService.DeletionItem("manga", it) } +
-        histories.map {
-            SyncYomiSyncService.DeletionItem(
-                kind = "history",
-                // the server merges a history entry on its chapter's key, never on the queue row
-                key = historyTombstoneKey(it.sourceId, it.mangaUrl, it.chapterUrl),
-                // the column is epoch milliseconds, the wire field Unix seconds
-                at = it.removedAtMs / 1000,
-            )
-        }
-
-/**
- * The body of a 2xx `/v2/deletions` response, which carries counts rather than keys: [applied] only
- * exists on a server that reads the `items` shape, and [acknowledged] counts the entries it read.
- */
-@Serializable
-internal data class DeletionResponse(
-    val acknowledged: Long = 0,
-    val applied: Long? = null,
-)
-
-private val deletionResponseJson = Json { ignoreUnknownKeys = true }
-
-/**
- * Whether a 2xx body confirms that the server processed **every** entry of a request that carried
- * [itemCount] items. A history tombstone has no legacy request shape, so a server that ignores
- * `items` still answers 2xx; without `applied`, or with fewer entries accounted for than were sent,
- * the queue rows stay for the next run instead of the tombstones being lost.
- */
-internal fun deletionCoversEveryItem(body: String?, itemCount: Int): Boolean {
-    if (body.isNullOrBlank() || itemCount <= 0) return false
-    val response = try {
-        deletionResponseJson.decodeFromString(DeletionResponse.serializer(), body)
-    } catch (_: IllegalArgumentException) {
-        // not this shape, so an older server: no confirmation
-        return false
-    }
-    // no `applied` at all: a server that only read the legacy chapter list
-    val applied = response.applied ?: return false
-    return maxOf(response.acknowledged, applied) >= itemCount
 }

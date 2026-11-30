@@ -7,17 +7,21 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
 import java.io.IOException
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.nanoseconds
 
 internal class FakeSyncServer(vararg replies: (Request) -> Response) {
 
     private val queue = ArrayDeque(replies.toList())
     val requests = mutableListOf<Request>()
     val bodies = mutableListOf<ByteArray>()
+    val callTimeouts = mutableListOf<Duration>()
 
     val client: OkHttpClient = OkHttpClient.Builder()
         .addInterceptor { chain ->
             val request = chain.request()
             requests += request
+            callTimeouts += chain.call().timeout().timeoutNanos().nanoseconds
             bodies += request.body?.let { Buffer().also { buffer -> it.writeTo(buffer) }.readByteArray() }
                 ?: ByteArray(0)
             queue.removeFirst()(request)
@@ -41,5 +45,7 @@ internal class FakeSyncServer(vararg replies: (Request) -> Response) {
             reply(code, body.toByteArray(), headers)
 
         fun drop(): (Request) -> Response = { throw IOException("connection reset") }
+
+        fun fail(cause: Throwable): (Request) -> Response = { throw IOException("failed", cause) }
     }
 }
