@@ -6,7 +6,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.source.online.HttpSource
 import exh.source.EH_SOURCE_ID
 import exh.source.EXH_SOURCE_ID
 import exh.source.MERGED_SOURCE_ID
@@ -39,14 +38,6 @@ class SourceRepositoryImpl(
                     supportsLatest = it.supportsLatest,
                 )
             }
-        }
-    }
-
-    override fun getOnlineSources(): Flow<List<DomainSource>> {
-        return sourceManager.sources.map { sources ->
-            sources
-                .filterIsInstance<HttpSource>()
-                .map(::mapSourceToDomainSource)
         }
     }
 
