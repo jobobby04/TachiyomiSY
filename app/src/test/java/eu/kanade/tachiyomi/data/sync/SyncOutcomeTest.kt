@@ -23,8 +23,13 @@ class SyncOutcomeTest {
     }
 
     @Test
-    fun `a server error is worth retrying`() {
-        assertEquals(SyncOutcome.RETRYABLE, outcomeOf(SyncYomiException("down", code = 503)))
+    fun `a server error is not retried again after its attempts are spent`() {
+        assertEquals(SyncOutcome.FAILED, outcomeOf(SyncYomiException("down", code = 503)))
+    }
+
+    @Test
+    fun `a request that ran out of memory is not worth retrying`() {
+        assertEquals(SyncOutcome.FAILED, outcomeOf(IOException("Not enough memory", OutOfMemoryError())))
     }
 
     @Test
@@ -32,7 +37,6 @@ class SyncOutcomeTest {
         assertEquals(SyncOutcome.FAILED, outcomeOf(SyncYomiException("bad", code = 400)))
         assertEquals(SyncOutcome.FAILED, outcomeOf(PayloadTooLargeException()))
         assertEquals(SyncOutcome.FAILED, outcomeOf(SyncApplyException("restore")))
-        assertEquals(SyncOutcome.FAILED, outcomeOf(OutOfMemoryError()))
         assertEquals(SyncOutcome.FAILED, outcomeOf(SyncYomiException("no cursor")))
     }
 

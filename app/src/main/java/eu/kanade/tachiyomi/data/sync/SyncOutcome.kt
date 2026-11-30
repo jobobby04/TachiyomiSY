@@ -1,11 +1,9 @@
 package eu.kanade.tachiyomi.data.sync
 
-import eu.kanade.tachiyomi.data.sync.service.SyncYomiException
+import eu.kanade.tachiyomi.data.sync.service.causedByOutOfMemory
 import java.io.IOException
 
 internal const val AUTOMATIC_SYNC_RETRIES = 3
-
-private val SERVER_ERRORS = 500..599
 
 enum class SyncOutcome {
     COMPLETED,
@@ -15,8 +13,7 @@ enum class SyncOutcome {
 
 internal fun outcomeOf(failure: Throwable?): SyncOutcome = when {
     failure == null -> SyncOutcome.COMPLETED
-    failure is IOException -> SyncOutcome.RETRYABLE
-    failure is SyncYomiException && failure.code in SERVER_ERRORS -> SyncOutcome.RETRYABLE
+    failure is IOException && !failure.causedByOutOfMemory() -> SyncOutcome.RETRYABLE
     else -> SyncOutcome.FAILED
 }
 
