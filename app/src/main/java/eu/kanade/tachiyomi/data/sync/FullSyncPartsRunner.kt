@@ -26,15 +26,22 @@ internal fun interface PartApplier {
 
 internal class PartsRunSetup(
     val host: String,
+    val apiKeyDigest: String,
     val serverParts: Int,
-    val deletedCategories: Set<String>,
     val startedAt: Long,
 )
+
+internal interface PartDeletions {
+    suspend fun submitPending(): Set<String>
+
+    suspend fun confirmSent(categoryUids: Set<String>)
+}
 
 internal class FullSyncPartsRunner(
     private val store: FullSyncRunStore,
     private val transport: MergeTransport,
     private val library: PartLibrary,
+    private val deletions: PartDeletions,
     private val applier: PartApplier,
     private val nowSeconds: () -> Long = { Clock.System.now().epochSeconds },
 ) {
@@ -52,10 +59,11 @@ internal class FullSyncPartsRunner(
     }
 
     private fun resumableRun(setup: PartsRunSetup): FullSyncRun? =
-        store.load()?.takeIf { it.canResume(setup.host, store.cursor, nowSeconds()) }
+        store.load()?.takeIf { it.canResume(setup.host, setup.apiKeyDigest, store.cursor, nowSeconds()) }
 
     private suspend fun startedRun(setup: PartsRunSetup): FullSyncRun = FullSyncRun(
         host = setup.host,
+        apiKeyDigest = setup.apiKeyDigest,
         cursor = store.cursor,
         count = partCount(setup.serverParts, library.chapterCount()),
         startedAt = setup.startedAt,
@@ -73,6 +81,7 @@ internal class FullSyncPartsRunner(
 
     private suspend fun runNextPart(run: FullSyncRun, setup: PartsRunSetup): FullSyncRun {
         val part = PartSpec(run.nextPart, run.count)
+        val deletedCategories = deletions.submitPending()
         val uploaded = library.backupOf(part.index, part.count)
         val answer = transport.merge(
             MergeRequest(
@@ -80,11 +89,14 @@ internal class FullSyncPartsRunner(
                 cursor = run.cursor,
                 full = true,
                 part = part,
-                deletedCategories = setup.deletedCategories,
+                deletedCategories = deletedCategories,
             ),
         )
-        if (answer.part != null && answer.part != part) {
-            throw SyncYomiException("The server answered part ${answer.part.header} to part ${part.header}")
+        deletions.confirmSent(deletedCategories)
+        if (answer.part != part) {
+            throw SyncYomiException(
+                "The server did not answer part ${part.header} as a part; it may be too old to sync in parts",
+            )
         }
         applier.apply(AppliedPart(uploaded, answer))
         return run.after(answer.cursor, answer.fullRequested).also(store::save)

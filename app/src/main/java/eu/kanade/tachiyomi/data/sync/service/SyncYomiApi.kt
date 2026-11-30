@@ -48,9 +48,7 @@ internal class MergeAnswer(
     val changed: Boolean,
     val fullRequested: Boolean,
     val part: PartSpec?,
-) {
-    fun isCompleteLibrary(requestedFull: Boolean): Boolean = requestedFull && part == null
-}
+)
 
 internal fun interface MergeTransport {
     suspend fun merge(request: MergeRequest): MergeAnswer

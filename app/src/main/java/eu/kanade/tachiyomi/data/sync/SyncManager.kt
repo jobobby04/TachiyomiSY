@@ -327,7 +327,7 @@ class SyncManager(
         val outcome = applyRemote(
             remoteBackup = remote,
             backup = part.uploaded,
-            completeLibrary = part.answer.isCompleteLibrary(requestedFull = true),
+            completeLibrary = false,
             protocolV2 = true,
             syncOptions = syncOptions,
         )

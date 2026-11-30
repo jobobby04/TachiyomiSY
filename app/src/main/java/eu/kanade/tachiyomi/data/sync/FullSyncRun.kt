@@ -5,14 +5,18 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
 import logcat.logcat
+import java.security.MessageDigest
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
+
+private const val API_KEY_DIGEST_LENGTH = 16
 
 internal val MAX_RUN_AGE_SECONDS = 24.hours.inWholeSeconds
 
 @Serializable
 internal data class FullSyncRun(
     val host: String,
+    val apiKeyDigest: String,
     val cursor: Long,
     val count: Int,
     val startedAt: Long,
@@ -22,10 +26,11 @@ internal data class FullSyncRun(
 ) {
     val isFinished: Boolean get() = nextPart >= count
 
-    fun canResume(host: String, cursor: Long, nowSeconds: Long): Boolean =
+    fun canResume(host: String, apiKeyDigest: String, cursor: Long, nowSeconds: Long): Boolean =
         this.host == host &&
+            this.apiKeyDigest == apiKeyDigest &&
             this.cursor == cursor &&
-            nowSeconds - startedAt <= MAX_RUN_AGE_SECONDS &&
+            nowSeconds - startedAt in 0..MAX_RUN_AGE_SECONDS &&
             count in 1..MAX_PARTS &&
             nextPart in 0..count &&
             (nextPart == 0 || smallestCursor != null)
@@ -36,6 +41,12 @@ internal data class FullSyncRun(
         fullRequested = fullRequested || answerFullRequested,
     )
 }
+
+internal fun apiKeyDigest(apiKey: String): String =
+    MessageDigest.getInstance("SHA-256")
+        .digest(apiKey.toByteArray(Charsets.UTF_8))
+        .joinToString("") { "%02x".format(it) }
+        .take(API_KEY_DIGEST_LENGTH)
 
 internal interface FullSyncRunStore {
     val cursor: Long

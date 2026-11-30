@@ -8,10 +8,12 @@ import eu.kanade.tachiyomi.data.sync.AppliedPart
 import eu.kanade.tachiyomi.data.sync.FullSyncPartsRunner
 import eu.kanade.tachiyomi.data.sync.FullSyncRun
 import eu.kanade.tachiyomi.data.sync.PartApplier
+import eu.kanade.tachiyomi.data.sync.PartDeletions
 import eu.kanade.tachiyomi.data.sync.PartLibrary
 import eu.kanade.tachiyomi.data.sync.PartsRunSetup
 import eu.kanade.tachiyomi.data.sync.PreferencesFullSyncRunStore
 import eu.kanade.tachiyomi.data.sync.SyncNotifier
+import eu.kanade.tachiyomi.data.sync.apiKeyDigest
 import eu.kanade.tachiyomi.data.sync.fullSyncDue
 import eu.kanade.tachiyomi.data.sync.historyTombstoneKey
 import eu.kanade.tachiyomi.network.GET
@@ -129,23 +131,29 @@ class SyncYomiSyncService(
         reportSyncEvent(SyncEventStatus.SYNC_STARTED)
 
         return reportingFailure(onFailure = { Result.failure(it) }) {
-            val pendingDeleted = syncPreferences.pendingDeletedCategoryUids.get()
-            submitDeletions()
             val runner = FullSyncPartsRunner(
                 store = PreferencesFullSyncRunStore(syncPreferences, json),
                 transport = api,
                 library = library,
+                deletions = object : PartDeletions {
+                    override suspend fun submitPending(): Set<String> {
+                        submitDeletions()
+                        return syncPreferences.pendingDeletedCategoryUids.get()
+                    }
+
+                    override suspend fun confirmSent(categoryUids: Set<String>) =
+                        syncPreferences.forgetDeletedCategories(categoryUids)
+                },
                 applier = applier,
             )
             val run = runner.run(
                 PartsRunSetup(
                     host = syncPreferences.clientHost.get(),
+                    apiKeyDigest = apiKeyDigest(syncPreferences.clientAPIKey.get()),
                     serverParts = serverParts,
-                    deletedCategories = pendingDeleted,
                     startedAt = startedAt,
                 ),
             )
-            syncPreferences.forgetDeletedCategories(pendingDeleted)
             reportSyncEvent(SyncEventStatus.SYNC_SUCCESS)
             Result.success(run)
         }

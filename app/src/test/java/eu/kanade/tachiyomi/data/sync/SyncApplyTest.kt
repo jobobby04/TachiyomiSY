@@ -1,10 +1,6 @@
 package eu.kanade.tachiyomi.data.sync
 
 import eu.kanade.domain.sync.SyncPreferences
-import eu.kanade.tachiyomi.data.backup.models.Backup
-import eu.kanade.tachiyomi.data.backup.models.BackupManga
-import eu.kanade.tachiyomi.data.sync.service.MergeAnswer
-import eu.kanade.tachiyomi.data.sync.service.PartSpec
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -74,38 +70,5 @@ class SyncApplyTest {
 
         assertTrue(failure is IllegalStateException)
         assertTrue(preferences.fullSyncRequested.get())
-    }
-
-    private fun uploaded(url: String) = BackupManga(source = 1, url = url, favorite = true)
-
-    private fun answer(part: PartSpec?) = MergeAnswer(
-        backup = Backup(backupManga = listOf(BackupManga(source = 1, url = "/a", favorite = true))),
-        cursor = 1,
-        changed = true,
-        fullRequested = false,
-        part = part,
-    )
-
-    private fun missingFavourites(answer: MergeAnswer) = mangaKeysToDelete(
-        uploaded = listOf(uploaded("/a"), uploaded("/b")),
-        remote = answer.backup.backupManga,
-        full = answer.isCompleteLibrary(requestedFull = true),
-        protocolV2 = true,
-        librarySyncEnabled = true,
-    )
-
-    @Test
-    fun `an answer that echoes the part never deletes a favourite it leaves out`() {
-        assertTrue(missingFavourites(answer(PartSpec(0, 3))).isEmpty())
-    }
-
-    @Test
-    fun `an answer without the echo deletes a favourite the complete library no longer holds`() {
-        assertEquals(setOf(1L to "/b"), missingFavourites(answer(part = null)))
-    }
-
-    @Test
-    fun `a delta answer is never a complete library`() {
-        assertFalse(answer(part = null).isCompleteLibrary(requestedFull = false))
     }
 }

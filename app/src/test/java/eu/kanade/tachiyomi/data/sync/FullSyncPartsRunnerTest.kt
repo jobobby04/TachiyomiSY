@@ -30,20 +30,33 @@ class FullSyncPartsRunnerTest {
         answers.removeFirstOrNull()?.invoke(request) ?: answer(request, cursor = 100)
     }
 
+    private val queuedCategories = mutableListOf<Set<String>>(setOf("5"))
+
+    private val deletions = object : PartDeletions {
+        override suspend fun submitPending(): Set<String> {
+            log += "submit"
+            return queuedCategories.removeFirstOrNull() ?: emptySet()
+        }
+
+        override suspend fun confirmSent(categoryUids: Set<String>) {
+            log += "forget ${categoryUids.joinToString(",")}"
+        }
+    }
+
     private val applier = PartApplier { part ->
         log += "apply ${part.answer.part?.header}"
         applied += part
     }
 
     private fun runner(applier: PartApplier = this.applier) =
-        FullSyncPartsRunner(store, transport, library, applier) { now }
+        FullSyncPartsRunner(store, transport, library, deletions, applier) { now }
 
     private fun setup(
         host: String = HOST,
+        apiKeyDigest: String = KEY,
         serverParts: Int = 1,
-        deletedCategories: Set<String> = setOf("5"),
         startedAt: Long = now,
-    ) = PartsRunSetup(host, serverParts, deletedCategories, startedAt)
+    ) = PartsRunSetup(host, apiKeyDigest, serverParts, startedAt)
 
     private fun answer(
         request: MergeRequest,
@@ -57,6 +70,7 @@ class FullSyncPartsRunnerTest {
     }
 
     private val sent get() = log.filter { it.startsWith("send") }
+    private val steps get() = log.filter { it.startsWith("send") || it.startsWith("apply") }
 
     @Test
     fun `parts run in order with the same cursor and the answer is applied before the next part`() = runTest {
@@ -67,15 +81,14 @@ class FullSyncPartsRunnerTest {
             transport.merge(request)
         }
 
-        FullSyncPartsRunner(store, recording, library, applier) { now }.run(setup())
+        FullSyncPartsRunner(store, recording, library, deletions, applier) { now }.run(setup())
 
         assertEquals(
             listOf("send 0/3", "apply 0/3", "send 1/3", "apply 1/3", "send 2/3", "apply 2/3"),
-            log,
+            steps,
         )
         assertEquals(listOf(50L, 50L, 50L), requests.map { it.cursor })
         assertTrue(requests.all { it.full })
-        assertEquals(listOf(setOf("5"), setOf("5"), setOf("5")), requests.map { it.deletedCategories })
         assertEquals(listOf(0 to 3, 1 to 3, 2 to 3), library.requested)
     }
 
@@ -126,7 +139,7 @@ class FullSyncPartsRunnerTest {
 
         runner().run(setup(serverParts = 1))
 
-        assertEquals(listOf("send 2/4", "apply 2/4", "send 3/4", "apply 3/4"), log)
+        assertEquals(listOf("send 2/4", "apply 2/4", "send 3/4", "apply 3/4"), steps)
         assertEquals(listOf(Completion(cursor = 70, fullRequested = false)), store.completions)
     }
 
@@ -143,7 +156,7 @@ class FullSyncPartsRunnerTest {
 
         runner().run(setup())
 
-        assertEquals(listOf("send 1/3", "apply 1/3", "send 2/3", "apply 2/3"), log)
+        assertEquals(listOf("send 1/3", "apply 1/3", "send 2/3", "apply 2/3"), steps)
     }
 
     @Test
@@ -211,7 +224,7 @@ class FullSyncPartsRunnerTest {
 
         assertEquals(
             listOf("send 0/4", "apply 0/4", "send 1/4") + (0..7).flatMap { listOf("send $it/8", "apply $it/8") },
-            log,
+            steps,
         )
         assertEquals(listOf(Completion(cursor = 100, fullRequested = false)), store.completions)
     }
@@ -250,14 +263,82 @@ class FullSyncPartsRunnerTest {
     }
 
     @Test
-    fun `an answer without the echo is applied as a complete answer`() = runTest {
+    fun `an answer without the echo fails the sync before anything is applied`() = runTest {
         answers += { answer(it, 70, echo = null) }
-        answering(71, 72)
+
+        val failure = runCatching { runner().run(setup()) }.exceptionOrNull()
+
+        assertTrue(failure is SyncYomiException)
+        assertTrue(applied.isEmpty())
+        assertEquals(0, store.run!!.nextPart)
+        assertTrue(store.completions.isEmpty())
+    }
+
+    @Test
+    fun `deletions queued during the run are submitted before the next part`() = runTest {
+        queuedCategories.add(setOf("6"))
+        queuedCategories.add(setOf("6", "7"))
+        answering(70, 60, 90)
+        val requests = mutableListOf<MergeRequest>()
+        val recording = MergeTransport { request ->
+            requests += request
+            transport.merge(request)
+        }
+
+        FullSyncPartsRunner(store, recording, library, deletions, applier) { now }.run(setup())
+
+        assertEquals(
+            listOf(
+                "submit", "send 0/3", "forget 5", "apply 0/3",
+                "submit", "send 1/3", "forget 6", "apply 1/3",
+                "submit", "send 2/3", "forget 6,7", "apply 2/3",
+            ),
+            log,
+        )
+        assertEquals(listOf(setOf("5"), setOf("6"), setOf("6", "7")), requests.map { it.deletedCategories })
+    }
+
+    @Test
+    fun `a part that failed to merge forgets no deleted category`() = runTest {
+        answers += { throw SyncYomiException("down", 500) }
+
+        runCatching { runner().run(setup()) }
+
+        assertEquals(listOf("submit", "send 0/3"), log)
+    }
+
+    @Test
+    fun `a run of another api key starts over at part 0`() = runTest {
+        answering(70)
+        answers += { throw SyncYomiException("down", 500) }
+        runCatching { runner().run(setup()) }
+        log.clear()
+        answering(1, 2, 3)
+
+        runner().run(setup(apiKeyDigest = "other"))
+
+        assertEquals("send 0/3", sent.first())
+    }
+
+    @Test
+    fun `a run that claims to start in the future starts over at part 0`() = runTest {
+        answering(70)
+        answers += { throw SyncYomiException("down", 500) }
+        runCatching { runner().run(setup(startedAt = now + 3_600)) }
+        log.clear()
+        answering(1, 2, 3)
 
         runner().run(setup())
 
-        assertNull(applied.first().answer.part)
-        assertEquals(PartSpec(1, 3), applied[1].answer.part)
+        assertEquals("send 0/3", sent.first())
+    }
+
+    @Test
+    fun `the api key digest hides the key and tells keys apart`() {
+        assertEquals(apiKeyDigest("secret"), apiKeyDigest("secret"))
+        assertTrue(apiKeyDigest("secret") != apiKeyDigest("secret2"))
+        assertEquals(16, apiKeyDigest("secret").length)
+        assertTrue(!apiKeyDigest("secret").contains("secret"))
     }
 
     @Test
@@ -303,5 +384,6 @@ class FullSyncPartsRunnerTest {
 
     private companion object {
         const val HOST = "https://sync.example"
+        const val KEY = "key-digest"
     }
 }

@@ -16,6 +16,7 @@ class FullSyncRunStoreTest {
 
     private val run = FullSyncRun(
         host = "https://sync.example",
+        apiKeyDigest = "abc123",
         cursor = 50,
         count = 4,
         startedAt = 1_799_999_000,
