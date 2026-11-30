@@ -8,6 +8,9 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 
+/**
+ * SY-specific file
+ */
 class FullSyncScheduleTest {
 
     private val now = Instant.fromEpochMilliseconds(1_800_000_000_000)

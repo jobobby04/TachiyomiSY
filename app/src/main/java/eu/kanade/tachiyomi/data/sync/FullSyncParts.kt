@@ -2,9 +2,11 @@ package eu.kanade.tachiyomi.data.sync
 
 import java.util.zip.CRC32
 
+/**
+ * SY-specific file
+ */
 internal const val CHAPTERS_PER_PART = 10_000
 internal const val MAX_PARTS = 1024
-internal const val PARTS_FEATURE = "parts"
 
 internal fun partOf(sourceId: Long, mangaUrl: String, count: Int): Int {
     val checksum = CRC32().apply { update(mangaTombstoneKey(sourceId, mangaUrl).toByteArray(Charsets.UTF_8)) }

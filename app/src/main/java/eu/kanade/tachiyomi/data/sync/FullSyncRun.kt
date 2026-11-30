@@ -9,6 +9,9 @@ import java.security.MessageDigest
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 
+/**
+ * SY-specific file
+ */
 private const val API_KEY_DIGEST_LENGTH = 16
 
 internal val MAX_RUN_AGE_SECONDS = 24.hours.inWholeSeconds

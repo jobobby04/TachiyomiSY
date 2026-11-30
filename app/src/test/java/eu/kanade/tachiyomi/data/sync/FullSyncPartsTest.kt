@@ -3,6 +3,9 @@ package eu.kanade.tachiyomi.data.sync
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
+/**
+ * SY-specific file
+ */
 class FullSyncPartsTest {
 
     @Test

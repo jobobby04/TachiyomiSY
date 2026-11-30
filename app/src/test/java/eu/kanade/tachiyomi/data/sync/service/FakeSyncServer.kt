@@ -10,6 +10,9 @@ import java.io.IOException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.nanoseconds
 
+/**
+ * SY-specific file
+ */
 internal class FakeSyncServer(vararg replies: (Request) -> Response) {
 
     private val queue = ArrayDeque(replies.toList())

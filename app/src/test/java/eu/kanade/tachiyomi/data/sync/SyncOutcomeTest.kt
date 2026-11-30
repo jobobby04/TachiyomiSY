@@ -9,6 +9,9 @@ import org.junit.jupiter.api.Test
 import java.io.IOException
 import java.net.SocketTimeoutException
 
+/**
+ * SY-specific file
+ */
 class SyncOutcomeTest {
 
     @Test

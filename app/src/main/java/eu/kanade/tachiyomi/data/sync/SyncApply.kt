@@ -2,6 +2,9 @@ package eu.kanade.tachiyomi.data.sync
 
 import eu.kanade.domain.sync.SyncPreferences
 
+/**
+ * SY-specific file
+ */
 internal enum class ApplyOutcome(val isSettled: Boolean) {
     NOTHING_TO_APPLY(true),
     APPLIED(true),

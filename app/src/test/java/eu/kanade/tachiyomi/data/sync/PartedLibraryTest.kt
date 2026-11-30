@@ -12,6 +12,9 @@ import org.junit.jupiter.api.Test
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaSyncRef
 
+/**
+ * SY-specific file
+ */
 class PartedLibraryTest {
 
     private val onePiece = MangaSyncRef(id = 10, sourceId = 2499283573021220255, url = "/manga/one-piece", chapterCount = 1100)

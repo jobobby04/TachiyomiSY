@@ -3,6 +3,9 @@ package eu.kanade.tachiyomi.data.sync
 import eu.kanade.tachiyomi.data.sync.service.causedByOutOfMemory
 import java.io.IOException
 
+/**
+ * SY-specific file
+ */
 internal const val AUTOMATIC_SYNC_RETRIES = 3
 
 enum class SyncOutcome {

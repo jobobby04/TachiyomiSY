@@ -9,6 +9,9 @@ import eu.kanade.tachiyomi.data.sync.service.PayloadTooLargeException
 import eu.kanade.tachiyomi.data.sync.service.SyncYomiException
 import kotlin.time.Clock
 
+/**
+ * SY-specific file
+ */
 internal const val PARTS_TOO_LARGE_MESSAGE =
     "A part of the library is still larger than the server's limit at 1024 parts. Raise syncMaxBodySizeMB on the server."
 

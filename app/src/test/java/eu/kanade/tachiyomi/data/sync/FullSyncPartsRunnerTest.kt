@@ -15,6 +15,9 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
+/**
+ * SY-specific file
+ */
 class FullSyncPartsRunnerTest {
 
     private val store = FakeRunStore(cursor = 50)

@@ -16,6 +16,9 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
+/**
+ * SY-specific file
+ */
 class SyncHttpTest {
 
     private val request = GET("http://sync.example/api/sync/v2/capabilities")

@@ -6,6 +6,9 @@ import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaSyncRef
 
+/**
+ * SY-specific file
+ */
 internal class PartedLibrary(
     private val refs: List<MangaSyncRef>,
     private val loadManga: suspend (Collection<Long>) -> List<Manga>,

@@ -13,6 +13,9 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
+/**
+ * SY-specific file
+ */
 private val CONNECT_TIMEOUT = 30.seconds
 private val WRITE_TIMEOUT = 60.seconds
 private val READ_TIMEOUT = 5.minutes

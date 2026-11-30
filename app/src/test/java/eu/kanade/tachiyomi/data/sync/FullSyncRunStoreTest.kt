@@ -9,6 +9,9 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 
+/**
+ * SY-specific file
+ */
 class FullSyncRunStoreTest {
 
     private val preferences = SyncPreferences(InMemoryPreferenceStore())

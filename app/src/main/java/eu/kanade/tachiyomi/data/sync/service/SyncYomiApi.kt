@@ -13,6 +13,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.apache.http.HttpStatus
 
+/**
+ * SY-specific file
+ */
 internal const val PAYLOAD_TOO_LARGE_MESSAGE =
     "The upload is larger than the server's limit. Raise syncMaxBodySizeMB on the server."
 

@@ -20,6 +20,9 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
+/**
+ * SY-specific file
+ */
 class SyncYomiApiTest {
 
     private val paused = mutableListOf<Duration>()
