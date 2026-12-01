@@ -242,9 +242,6 @@
     <string name="reader_bottom_buttons_summary">Personaliza los botones que aparecen en la parte inferior del lector</string>
     <string name="pref_smooth_scroll">Desplazamiento automático suave</string>
     <string name="eh_retry_all">Reintentar todo</string>
-    <string name="eh_autoscroll_help">Ayuda de desplazamiento automático</string>
-    <string name="eh_autoscroll_help_message">Desplazarse automáticamente a la siguiente página en el intervalo especificado. El intervalo se especifica en segundos.</string>
-    <string name="eh_autoscroll_freq_invalid">Frecuencia inválida</string>
     <string name="eh_retry_all_help">Ayuda de reintentar todo</string>
     <string name="eh_autoscroll">Desplazamiento automático</string>
     <string name="eh_boost_page">Potenciar página</string>

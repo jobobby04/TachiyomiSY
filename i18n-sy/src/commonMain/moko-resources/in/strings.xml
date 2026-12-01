@@ -191,8 +191,6 @@
     <string name="eh_autoscroll">Gulir Otomatis</string>
     <string name="eh_retry_all">Muat ulang</string>
     <string name="eh_boost_page">Percepat halaman</string>
-    <string name="eh_autoscroll_help">Panduan Gulir Otomatis</string>
-    <string name="eh_autoscroll_help_message">Otomatis menggulir ke halaman berikutnya pada interval yang ditentukan. Interval ditentukan dalam detik.</string>
     <string name="eh_retry_all_help">Panduan Muat Ulang</string>
     <string name="eh_retry_all_help_message">Tambahkan kembali semua halaman yang gagal ke antrean unduhan.</string>
     <string name="eh_boost_page_help">Panduan Percepat Halaman</string>
@@ -543,7 +541,6 @@
     <string name="feed_add">Tambahkan %1$s ke daftar konten?</string>
     <string name="more_previews">Pratinjau lebih banyak</string>
     <string name="pref_smooth_scroll">Gulir Otomatis Halus</string>
-    <string name="eh_autoscroll_freq_invalid">Frekuensi tidak valid</string>
     <string name="save_search_invalid_name">Nama pencarian yang disimpan tidak valid</string>
     <string name="relation_same_franchise">Franchise yang sama</string>
     <string name="delete_tag_confirmation">Apakah Anda ingin menghapus tag %s?</string>
@@ -585,10 +582,8 @@
     <string name="pref_include_chapter_url_hash_desc">Tambahkan enam karakter pertama dari hash MD5 URL bab ke nama file atau folder bab.</string>
     <string name="action_stop">Berhenti</string>
     <string name="eh_autoscroll_gestures">Gerakan gulir otomatis</string>
-    <string name="eh_autoscroll_gestures_help">Bantuan gerakan gulir otomatis</string>
     <string name="eh_autoscroll_gestures_help_message">Autoscroll on:\n- Tap to pause or resume\n- Swipe up or down to adjust speed\n- Drag with two fingers to scroll manually\n- Swipe sideways to stop\n\nAutoscroll off:\n- Swipe sideways to start\n\nClose the reader menu to use gestures.</string>
     <string name="eh_autoscroll_gesture_toasts">Bersulang dengan isyarat</string>
-    <string name="eh_autoscroll_gesture_toasts_help">Gerakan toast membantu</string>
     <string name="eh_autoscroll_gesture_toasts_help_message">Saat opsi ini diaktifkan, pembaca akan menampilkan pesan pop-up setelah gerakan pengguliran otomatis melakukan tindakan seperti memulai, menjeda, melanjutkan, berhenti, mengubah kecepatan, atau berpindah antar bab. Saat opsi ini diaktifkan...</string>
     <string name="remove_merged_entries">Hapus entri dari perpustakaan</string>
     <string name="collate_tags">Kumpulkan tag</string>

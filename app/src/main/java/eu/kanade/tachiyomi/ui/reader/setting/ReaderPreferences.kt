@@ -277,8 +277,6 @@ class ReaderPreferences(
 
     // SY -->
 
-    val autoscrollInterval: Preference<Float> = preferenceStore.getFloat("eh_util_autoscroll_interval", 3f)
-
     val smoothAutoScroll: Preference<Boolean> = preferenceStore.getBoolean("smooth_auto_scroll", true)
 
     val autoscrollGesturesEnabled: Preference<Boolean> =

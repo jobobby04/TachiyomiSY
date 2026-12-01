@@ -313,9 +313,6 @@
     <string name="eh_autoscroll">ஆட்டோச்க்ரோல்</string>
     <string name="eh_retry_all">அனைத்தையும் மீண்டும் முயற்சிக்கவும்</string>
     <string name="eh_boost_page">அதிகரிப்பு பக்கம்</string>
-    <string name="eh_autoscroll_help">ஆட்டோச்க்ரோல் உதவி</string>
-    <string name="eh_autoscroll_help_message">குறிப்பிட்ட இடைவெளியில் தானாக அடுத்த பக்கத்திற்கு உருட்டவும். இடைவெளி நொடிகளில் குறிப்பிடப்பட்டுள்ளது.</string>
-    <string name="eh_autoscroll_freq_invalid">தவறான அதிர்வெண்</string>
     <string name="eh_retry_all_help">எல்லா உதவிகளையும் மீண்டும் முயற்சிக்கவும்</string>
     <string name="eh_retry_all_help_message">பதிவிறக்க வரிசையில் அனைத்து தோல்வியுற்ற பக்கங்களையும் மீண்டும் சேர்க்கவும்.</string>
     <string name="eh_boost_page_help">பக்க உதவியை அதிகரிக்கவும்</string>

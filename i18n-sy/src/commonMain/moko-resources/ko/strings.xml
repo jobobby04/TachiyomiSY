@@ -241,12 +241,9 @@
     <string name="eh_autoscroll">자동 스크롤</string>
     <string name="eh_retry_all">모두 재시도</string>
     <string name="eh_boost_page">부스트 페이지</string>
-    <string name="eh_autoscroll_help_message">지정된 간격으로 다음 페이지로 자동 스크롤합니다. 간격은 초 단위로 지정됩니다.</string>
-    <string name="eh_autoscroll_freq_invalid">부적절한 값</string>
     <string name="eh_retry_all_help_message">실패한 모든 페이지를 다운로드 대기열에 다시 추가합니다.</string>
     <string name="eh_boost_page_help_message">일반적으로는 동시에 특정 수의 페이지만 동시에 다운로드할 수 있습니다. 즉, 페이지가 다운로드되기를 기다릴 수 있지만 다운로드 슬롯이 남을 때까지는 페이지 다운로드를 시작하지 않습니다. \'페이지 부스트\'를 누르면 남는 슬롯 여부와 관계없이 현재 페이지를 다운로드합니다.</string>
     <string name="eh_boost_page_invalid">이 페이지는 부스트할 수 없습니다(잘못된 페이지)!</string>
-    <string name="eh_autoscroll_help">자동 스크롤 도움말</string>
     <string name="eh_retry_all_help">모두 재시도 도움말</string>
     <string name="eh_boost_page_errored">페이지 불러오기 실패. 재시도 버튼을 눌러주십시오!</string>
     <string name="eh_boost_page_downloading">이 페이지는 이미 다운로드 중입니다!</string>

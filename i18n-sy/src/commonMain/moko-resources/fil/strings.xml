@@ -154,7 +154,6 @@
     <string name="cbz_archive_password">Password ng CBZ archive</string>
     <string name="reader_cache_size">Laki ng cache sa Reader</string>
     <string name="eh_retry_all">Subukan muli ang lahat</string>
-    <string name="eh_autoscroll_freq_invalid">Di-balidong frequency</string>
     <string name="eh_retry_all_help">Tulong sa subukan muli lahat</string>
     <string name="eh_boost_page_help">Tulong sa pag-boost ng pahina</string>
     <string name="eh_boost_page_errored">Ang pahina ay bigong mag-load, muling pindutin ang subukan muli na button!</string>
@@ -170,9 +169,7 @@
     <string name="reader_bottom_buttons">Mga Button sa Ibaba ng Reader</string>
     <string name="eh_boost_page">I-boost ang pahina</string>
     <string name="eh_boost_page_help_message">Karaniwan, ang downloader ay maaari lamang mag-download ng isang tiyak na bilang ng mga pahina nang sabay-sabay. Ibig sabihin, maaari kang maghintay para sa isang pahina na mag-download ngunit hindi magsisimula ang downloader na i-download ang pahina hanggang sa magkaroon ito ng libreng download slot. Ang pagpindot sa \'I-boost ang pahina\' ay pipilitin ang downloader na simulan ang pag-download ng kasalukuyang pahina, kahit na walang available na slot.</string>
-    <string name="eh_autoscroll_help">Tulong sa autoscroll</string>
     <string name="eh_boost_page_invalid">Ang pahinang ito ay hindi maboost (di-balidong pahina)!</string>
-    <string name="eh_autoscroll_help_message">Awtomatikong mag-scroll sa susunod na pahina sa itinakdang interval. Ang interval ay itinakda sa mga segundo.</string>
     <string name="eh_retry_all_help_message">Ibalik ang lahat ng nabigong pahina sa queue ng pag-download.</string>
     <string name="eh_boost_page_downloaded">Ang pahinang ito ay na-download na!</string>
     <string name="eh_boost_boosted">Na-boost ang kasalukuyang page!</string>

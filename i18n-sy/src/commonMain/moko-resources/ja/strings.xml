@@ -260,9 +260,6 @@
     <string name="eh_autoscroll">自動スクロール</string>
     <string name="eh_retry_all">すべて再試行</string>
     <string name="eh_boost_page">ブーストページ</string>
-    <string name="eh_autoscroll_help">自動スクロールのヘルプ</string>
-    <string name="eh_autoscroll_help_message">指定した間隔で自動的に次のページにスクロールします。 間隔は秒単位で指定する必要があります。</string>
-    <string name="eh_autoscroll_freq_invalid">無効な値</string>
     <string name="eh_retry_all_help">すべてのヘルプを再試行</string>
     <string name="eh_retry_all_help_message">失敗したすべてのページをダウンロードキューに再追加します。</string>
     <string name="eh_boost_page_help">ブーストページのヘルプ</string>

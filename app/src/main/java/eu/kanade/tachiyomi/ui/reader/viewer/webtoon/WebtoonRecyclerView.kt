@@ -67,7 +67,6 @@ class WebtoonRecyclerView @JvmOverloads constructor(
     var autoScrollActivateListener: (() -> Unit)? = null
     var autoScrollStopListener: (() -> Unit)? = null
     var autoScrollSpeedChangeListener: ((Int) -> Unit)? = null
-    var autoScrollInteractionListener: (() -> Unit)? = null
     var autoScrollGestureModeEnabled = false
         set(value) {
             field = value
@@ -430,7 +429,6 @@ class WebtoonRecyclerView @JvmOverloads constructor(
                     autoScrollTwoFingerRemainder = 0f
                     stopScroll()
                     onManualScroll()
-                    autoScrollInteractionListener?.invoke()
                     return true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -450,7 +448,6 @@ class WebtoonRecyclerView @JvmOverloads constructor(
                             onManualScroll()
                             scrollBy(0, scrollDelta)
                         }
-                        autoScrollInteractionListener?.invoke()
                         return true
                     }
 
@@ -463,14 +460,12 @@ class WebtoonRecyclerView @JvmOverloads constructor(
                             autoScrollLastY = ev.y
                             autoScrollSpeedAccumulator = 0f
                             stopScroll()
-                            autoScrollInteractionListener?.invoke()
                             return true
                         }
                         if (abs(dx) > touchSlop && abs(dx) > abs(dy)) {
                             autoScrollMode = AutoScrollGestureMode.STOP
                             autoScrollMoved = true
                             stopScroll()
-                            autoScrollInteractionListener?.invoke()
                         }
                     }
 
@@ -481,7 +476,6 @@ class WebtoonRecyclerView @JvmOverloads constructor(
                             if (steps != 0) {
                                 autoScrollSpeedAccumulator -= steps * autoScrollSpeedStep
                                 autoScrollSpeedChangeListener?.invoke(steps)
-                                autoScrollInteractionListener?.invoke()
                             }
                             autoScrollLastY = ev.y
                         }
@@ -489,7 +483,6 @@ class WebtoonRecyclerView @JvmOverloads constructor(
                             if (!autoScrollStopTriggered && abs(dx) >= autoScrollStopThreshold) {
                                 autoScrollStopTriggered = true
                                 autoScrollStopListener?.invoke()
-                                autoScrollInteractionListener?.invoke()
                             }
                         }
                         else -> Unit

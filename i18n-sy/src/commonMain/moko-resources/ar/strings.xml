@@ -145,9 +145,6 @@
     <string name="eh_autoscroll">التمرير التلقائي</string>
     <string name="eh_retry_all">أعد محاولة الكل</string>
     <string name="eh_boost_page">تسريع تحميل الصفحة</string>
-    <string name="eh_autoscroll_help">مساعدة التمرير التلقائي</string>
-    <string name="eh_autoscroll_help_message">التمرير التلقائي إلى الصفحة التالية خلال الفاصل الزمني المحدد. يتم تحديد الفاصل الزمني بالثواني.</string>
-    <string name="eh_autoscroll_freq_invalid">تردد غير صالح</string>
     <string name="eh_retry_all_help">مساعدة أعادة محاولة الكل</string>
     <string name="eh_retry_all_help_message">أعد إضافة جميع الصفحات الفاشلة إلى قائمة انتظار التنزيل.</string>
     <string name="eh_boost_page_help">مساعدة تسريع تحميل الصفحة</string>

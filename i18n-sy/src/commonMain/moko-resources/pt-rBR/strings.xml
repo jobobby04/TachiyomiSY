@@ -188,8 +188,6 @@
     <string name="eh_autoscroll">Rolagem automática</string>
     <string name="eh_retry_all">Tentar tudo novamente</string>
     <string name="eh_boost_page">Impulsionar página</string>
-    <string name="eh_autoscroll_help">Sobre Rolagem automática</string>
-    <string name="eh_autoscroll_help_message">Role automaticamente para a próxima página no tempo definido. O tempo é em segundos.</string>
     <string name="eh_retry_all_help">Sobre Tentar tudo novamente</string>
     <string name="eh_retry_all_help_message">Readiciona todas as páginas falhada à fila de download.</string>
     <string name="eh_boost_page_help">Sobre Impulsionar página</string>
@@ -519,7 +517,6 @@
     <string name="merge_unknown_entry">ID de entrada desconhecida: %1$d</string>
     <string name="relation_preserialization">Pré-serialização</string>
     <string name="entry_merged">Entrada mesclada!</string>
-    <string name="eh_autoscroll_freq_invalid">Frequência inválida</string>
     <string name="delete_cbz_archive_password">Excluir senha do arquivo CBZ</string>
     <string name="center_margin_double_page">Adicionar à página dupla</string>
     <string name="eh_boost_boosted">Página atual impulsionada!</string>

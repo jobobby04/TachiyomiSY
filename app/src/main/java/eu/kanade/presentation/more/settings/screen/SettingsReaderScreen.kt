@@ -201,6 +201,9 @@ data object SettingsReaderScreen : SearchableSettings {
 
     @Composable
     private fun getAutoScrollGroup(readerPreferences: ReaderPreferences): Preference.PreferenceGroup {
+        // SY -->
+        val gesturesEnabled by readerPreferences.autoscrollGesturesEnabled.collectAsState()
+        // SY <--
         return Preference.PreferenceGroup(
             title = stringResource(MR.strings.pref_auto_scroll),
             preferenceItems = listOf(
@@ -209,6 +212,19 @@ data object SettingsReaderScreen : SearchableSettings {
                     title = stringResource(MR.strings.pref_auto_scroll_controls),
                     subtitle = stringResource(MR.strings.pref_auto_scroll_controls_summary),
                 ),
+                // SY -->
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.autoscrollGesturesEnabled,
+                    title = stringResource(SYMR.strings.eh_autoscroll_gestures),
+                    subtitle = stringResource(SYMR.strings.eh_autoscroll_gestures_help_message),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.autoscrollGestureToastsEnabled,
+                    title = stringResource(SYMR.strings.eh_autoscroll_gesture_toasts),
+                    subtitle = stringResource(SYMR.strings.eh_autoscroll_gesture_toasts_help_message),
+                    visible = gesturesEnabled,
+                ),
+                // SY <--
 
             ),
         )

@@ -172,8 +172,6 @@
     <string name="eh_autoscroll">Auto-Scroll</string>
     <string name="eh_retry_all">Alle wiederholen</string>
     <string name="eh_boost_page">Seite boosten</string>
-    <string name="eh_autoscroll_help">Auto-Scroll Hilfe</string>
-    <string name="eh_autoscroll_freq_invalid">Ungültige Frequenz</string>
     <string name="reader_cache_size">Lese-Cache Größe</string>
     <string name="auto_webtoon_mode">Auto Webtoon Modus</string>
     <string name="pref_smooth_scroll">Glatter Auto-Scroll</string>
@@ -444,7 +442,6 @@
     <string name="favorites_sync_processing_throttle">%1$s\n\nDie Synchronisierung wird derzeit gedrosselt (um zu verhindern, dass Sie von ExHentai gesperrt werden) und kann sehr lange dauern, bis sie abgeschlossen ist.</string>
     <string name="eh_boost_page_help_message">Normalerweise kann der Downloader nur eine bestimmte Anzahl von Seiten gleichzeitig herunterladen. Das bedeutet, dass Sie auf das Herunterladen einer Seite warten können, der Downloader aber erst dann mit dem Herunterladen der Seite beginnt, wenn er einen freien Platz zum Herunterladen hat. Wenn Sie auf „Seite boosten“ drücken, wird der Downloader gezwungen, mit dem Herunterladen der aktuellen Seite zu beginnen, unabhängig davon, ob ein Platz frei ist oder nicht.</string>
     <string name="preserve_reading_position">Leseposition bei gelesenen Einträgen beibehalten</string>
-    <string name="eh_autoscroll_help_message">Im angegebenen Intervall automatisch auf die nächste Seite scrollen. Das Intervall ist in Sekunden angegeben.</string>
     <string name="google_drive_sync_data_not_found">Keine Synchronisierungsdaten in Google Drive gefunden</string>
     <string name="data_saver_downloader">Daten-Sparen beim Herunterladen verwenden</string>
     <string name="open_debug_menu_summary"><![CDATA[BERÜHREN SIE DIESES MENÜ NICHT, WENN SIE NICHT WISSEN, WAS SIE TUN! <font color=\'red\'>ES KANN IHRE BIBLIOTHEK BESCHÄDIGEN!</font>]]></string>
