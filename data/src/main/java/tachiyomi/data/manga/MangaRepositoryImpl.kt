@@ -17,8 +17,8 @@ import logcat.LogPriority
 import tachiyomi.core.common.util.lang.toLong
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.Database
+import tachiyomi.data.MAX_BOUND_IDS
 import tachiyomi.data.getLibraryQuery
-import tachiyomi.data.history.MAX_BOUND_IDS
 import tachiyomi.data.subscribeToList
 import tachiyomi.data.subscribeToOne
 import tachiyomi.data.subscribeToOneOrNull

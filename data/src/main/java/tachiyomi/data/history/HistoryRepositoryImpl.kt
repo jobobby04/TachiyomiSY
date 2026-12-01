@@ -13,6 +13,7 @@ import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.Database
+import tachiyomi.data.MAX_BOUND_IDS
 import tachiyomi.data.subscribeToList
 import tachiyomi.domain.history.model.History
 import tachiyomi.domain.history.model.HistoryTombstoneKey
@@ -213,9 +214,3 @@ class HistoryRepositoryImpl(
     }
     // SY <--
 }
-
-// SY -->
-
-/** Bind ids per statement: SQLite allows 999 variables before Android 11, 32766 after. */
-internal const val MAX_BOUND_IDS = 900
-// SY <--
