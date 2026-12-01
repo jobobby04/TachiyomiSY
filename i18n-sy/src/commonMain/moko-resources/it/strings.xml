@@ -161,7 +161,6 @@
     <string name="language_translated">%1$s TR</string>
     <string name="relation_adapted_from">Adattato da</string>
     <string name="rating9">Fantastico</string>
-    <string name="eh_autoscroll_freq_invalid">Frequenza non valida</string>
     <string name="eh_boost_page_downloaded">Questa pagina è già stata scaricata!</string>
     <string name="action_share_second_page">Condividi la seconda pagina</string>
     <string name="center_margin_double_and_wide_page">Aggiungi a entrambi</string>

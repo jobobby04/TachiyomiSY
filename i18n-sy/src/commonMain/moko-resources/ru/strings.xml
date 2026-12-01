@@ -255,9 +255,6 @@
     <string name="eh_autoscroll">Автопрокрутка</string>
     <string name="eh_retry_all">Повторить всё</string>
     <string name="eh_boost_page">Ускорение страницы</string>
-    <string name="eh_autoscroll_help">Автопрокрутка (Подсказка)</string>
-    <string name="eh_autoscroll_help_message">Автоматически переходить к следующей странице через указанную частоту. Частота указывается в секундах.</string>
-    <string name="eh_autoscroll_freq_invalid">Недоп. частота</string>
     <string name="eh_retry_all_help">Повторить всё (Подсказка)</string>
     <string name="eh_retry_all_help_message">Повторно добавить все страницы с ошибками в очередь загрузки.</string>
     <string name="eh_boost_page_help">Ускорение страницы (Подсказка)</string>
@@ -606,10 +603,8 @@
     <string name="pref_include_chapter_url_hash_desc">Добавить первые шесть символов хеша MD5 из URL-адреса главы к имени файла или папки главы.</string>
     <string name="action_stop">Остановить</string>
     <string name="eh_autoscroll_gestures">Жесты автоподкрутки</string>
-    <string name="eh_autoscroll_gestures_help">Помощь с жестами автоподкрутки</string>
     <string name="eh_autoscroll_gestures_help_message">Автоподкрутка включена:\n- Нажать на экран для включения или выключения\n- Пролистнуть вверх или вниз для настройки скорости\n- Сведите два пальца в жесте для ручного пролистывания\n- Проведите жестом в бок чтобы остановить\n\nАвтоподкрутка выключена:\n- Проведите жестом в бок чтобы начать\n\nЗакройте меню читалки чтобы использовать жесты.</string>
     <string name="eh_autoscroll_gesture_toasts">Всплывающее меню жестов</string>
-    <string name="eh_autoscroll_gesture_toasts_help">Помощь с всплывающим меню жестов</string>
     <string name="eh_autoscroll_gesture_toasts_help_message">Когда эта опция включена, в читалке будут показываться всплывающие уведомления после того, как жесты автопрокрутки выполнят какое-либо действие, например \"запуск, пауза, продолжить, остановить, изменение скорости или продвижение по главе\". Когда эта опция выключена, жесты по-прежнему будут работать, но всплывающие уведомления не будут показываться.</string>
     <string name="remove_merged_entries">Удалить серии из библиотеки</string>
     <string name="entry_description">Описание</string>

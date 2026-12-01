@@ -251,9 +251,6 @@
     <string name="eh_autoscroll">自動翻頁</string>
     <string name="eh_retry_all">全部重試</string>
     <string name="eh_boost_page">加速頁面</string>
-    <string name="eh_autoscroll_help">自動翻頁說明</string>
-    <string name="eh_autoscroll_help_message">在指定的時間間隔內自動翻到下一頁。間隔的單位是秒。</string>
-    <string name="eh_autoscroll_freq_invalid">無效頻率</string>
     <string name="eh_retry_all_help">重試所有說明</string>
     <string name="eh_retry_all_help_message">將所有下載失敗的頁面重新加入下載佇列。</string>
     <string name="eh_boost_page_help">加速頁面說明</string>

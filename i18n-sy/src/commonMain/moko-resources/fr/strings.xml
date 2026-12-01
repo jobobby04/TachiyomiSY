@@ -164,8 +164,6 @@
     <string name="eh_autoscroll">Défilement automatique</string>
     <string name="eh_retry_all">Tout réessayer</string>
     <string name="eh_boost_page">Booster la page</string>
-    <string name="eh_autoscroll_help">Aide du défilement automatique</string>
-    <string name="eh_autoscroll_help_message">Faites défiler automatiquement jusqu\'à la page suivante dans l\'intervalle spécifié. L\'intervalle est spécifié en secondes.</string>
     <string name="eh_retry_all_help">Réessayer toute l\'aide</string>
     <string name="eh_retry_all_help_message">Ajouter à nouveau toutes les pages ayant échoué à la file d\'attente de téléchargement.</string>
     <string name="eh_boost_page_help">Aide de la page Boost</string>
@@ -432,7 +430,6 @@
     <string name="aes_128">AES 128</string>
     <string name="reader_bottom_buttons">Boutons du bas du lecteur</string>
     <string name="eh_boost_page_downloading">Cette page est déjà en cours de téléchargement !</string>
-    <string name="eh_autoscroll_freq_invalid">Fréquence non valide</string>
     <string name="pref_crop_borders_continuous_vertical">Rogner les bordures Vertical Continu</string>
     <string name="pref_crop_borders_webtoon">Rogner les bordures Webtoon</string>
     <string name="action_set_first_page_cover">Définir la première page comme couverture</string>

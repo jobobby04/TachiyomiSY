@@ -264,9 +264,6 @@
     <string name="eh_autoscroll">অটোস্ক্ৰল</string>
     <string name="eh_retry_all">সকলো পুনৰ চেষ্টা কৰক</string>
     <string name="eh_boost_page">পৃষ্ঠা উন্নত কৰক</string>
-    <string name="eh_autoscroll_help">অটোস্ক্ৰল সহায়</string>
-    <string name="eh_autoscroll_help_message">নির্দিষ্ট সময় অন্তৰত স্বয়ংক্ৰিয়ভাৱে পৰৱৰ্তী পৃষ্ঠাত স্ক্ৰল কৰক। সময় সেকেণ্ডত উল্লেখিত।</string>
-    <string name="eh_autoscroll_freq_invalid">অবৈধ ফ্ৰিকুৱেঞ্চি</string>
     <string name="eh_retry_all_help">সকলো পুনৰ চেষ্টা সহায়</string>
     <string name="eh_retry_all_help_message">ব্যৰ্থ পৃষ্ঠাসমূহ পুনৰ ডাউনলোড কিউত পুনৰ যোগ কৰক।</string>
     <string name="eh_boost_page_help">পৃষ্ঠা উন্নত সহায়</string>
