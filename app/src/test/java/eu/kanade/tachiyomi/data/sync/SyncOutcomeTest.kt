@@ -40,6 +40,7 @@ class SyncOutcomeTest {
         assertEquals(SyncOutcome.FAILED, outcomeOf(SyncYomiException("bad", code = 400)))
         assertEquals(SyncOutcome.FAILED, outcomeOf(PayloadTooLargeException()))
         assertEquals(SyncOutcome.FAILED, outcomeOf(SyncApplyException("restore")))
+        assertEquals(SyncOutcome.FAILED, outcomeOf(OutOfMemoryError()))
         assertEquals(SyncOutcome.FAILED, outcomeOf(SyncYomiException("no cursor")))
     }
 
