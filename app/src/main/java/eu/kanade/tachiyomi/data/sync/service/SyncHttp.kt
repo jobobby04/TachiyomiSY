@@ -7,6 +7,7 @@ import kotlinx.coroutines.ensureActive
 import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.apache.http.HttpStatus
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
@@ -26,8 +27,6 @@ private const val ERROR_PREVIEW_LENGTH = 200
 internal val RETRY_DELAYS = listOf(5.seconds, 20.seconds)
 
 internal const val BODY_LIMIT_BYTES = 64L * 1024
-internal val QUICK_CALL_TIMEOUT = 60.seconds
-internal val LONG_CALL_TIMEOUT = 15.minutes
 
 internal fun buildSyncClient(): OkHttpClient = OkHttpClient.Builder()
     .connectTimeout(CONNECT_TIMEOUT)
@@ -44,7 +43,7 @@ internal object SyncHttpClient {
 internal class HttpAnswer(val code: Int, val headers: Headers, val body: ByteArray) {
     val isSuccessful: Boolean get() = code in 200..299
     val isServerError: Boolean get() = code in SERVER_ERRORS
-    val isRedirect: Boolean get() = code in 300..399
+    val isRedirect: Boolean get() = code in 300..399 && code != HttpStatus.SC_NOT_MODIFIED
 
     fun text(): String = body.decodeToString()
 
@@ -58,12 +57,12 @@ internal class RetryingHttp(
     private val delays: List<Duration> = RETRY_DELAYS,
     private val pause: suspend (Duration) -> Unit = { delay(it) },
 ) {
-    suspend fun send(request: Request, timeout: Duration, bodyLimit: Long = Long.MAX_VALUE): HttpAnswer {
+    suspend fun send(request: Request, callTimeout: Duration? = null, bodyLimit: Long = Long.MAX_VALUE): HttpAnswer {
         var retries = 0
         while (true) {
             currentCoroutineContext().ensureActive()
             val attempt = try {
-                Result.success(sendOnce(request, timeout, bodyLimit))
+                Result.success(sendOnce(request, callTimeout, bodyLimit))
             } catch (e: IOException) {
                 if (e.causedByOutOfMemory()) throw e
                 Result.failure(e)
@@ -74,9 +73,9 @@ internal class RetryingHttp(
         }
     }
 
-    suspend fun sendOnce(request: Request, timeout: Duration, bodyLimit: Long = Long.MAX_VALUE): HttpAnswer {
+    suspend fun sendOnce(request: Request, callTimeout: Duration? = null, bodyLimit: Long = Long.MAX_VALUE): HttpAnswer {
         val call = client.newCall(request)
-        call.timeout().timeout(timeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+        callTimeout?.let { call.timeout().timeout(it.inWholeMilliseconds, TimeUnit.MILLISECONDS) }
         return call.await().use { response ->
             val limit = if (response.isSuccessful) bodyLimit else BODY_LIMIT_BYTES
             val body = if (limit == Long.MAX_VALUE) response.body.bytes() else response.peekBody(limit).bytes()

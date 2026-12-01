@@ -4,26 +4,19 @@ import android.content.Context
 import android.os.Build
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.tachiyomi.data.backup.models.Backup
-import eu.kanade.tachiyomi.data.sync.AppliedPart
+import eu.kanade.tachiyomi.data.sync.DeletionQueue
 import eu.kanade.tachiyomi.data.sync.FullSyncPartsRunner
 import eu.kanade.tachiyomi.data.sync.FullSyncRun
 import eu.kanade.tachiyomi.data.sync.PartApplier
-import eu.kanade.tachiyomi.data.sync.PartDeletions
 import eu.kanade.tachiyomi.data.sync.PartLibrary
 import eu.kanade.tachiyomi.data.sync.PartsRunSetup
 import eu.kanade.tachiyomi.data.sync.PreferencesFullSyncRunStore
+import eu.kanade.tachiyomi.data.sync.RunDeletions
 import eu.kanade.tachiyomi.data.sync.SyncNotifier
-import eu.kanade.tachiyomi.data.sync.apiKeyDigest
 import eu.kanade.tachiyomi.data.sync.fullSyncDue
-import eu.kanade.tachiyomi.data.sync.historyTombstoneKey
-import eu.kanade.tachiyomi.network.GET
-import eu.kanade.tachiyomi.network.POST
-import eu.kanade.tachiyomi.network.PUT
-import eu.kanade.tachiyomi.network.await
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -31,12 +24,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
 import logcat.logcat
-import okhttp3.Headers
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.apache.http.HttpStatus
 import tachiyomi.core.common.i18n.stringResource
-import tachiyomi.domain.history.model.PendingHistoryDeletion
 import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.i18n.MR
 import kotlin.time.Clock
@@ -118,21 +107,18 @@ class SyncYomiSyncService(
                 store = PreferencesFullSyncRunStore(syncPreferences, json),
                 transport = api,
                 library = library,
-                deletions = object : PartDeletions {
-                    override suspend fun submitPending(): Set<String> {
-                        submitDeletions()
-                        return syncPreferences.pendingDeletedCategoryUids.get()
-                    }
-
-                    override suspend fun confirmSent(categoryUids: Set<String>) =
-                        syncPreferences.forgetDeletedCategories(categoryUids)
-                },
+                deletions = RunDeletions(
+                    queue = ::pendingDeletions,
+                    submit = ::submitDeletions,
+                    categoryUids = { syncPreferences.pendingDeletedCategoryUids.get() },
+                    forget = { syncPreferences.forgetDeletedCategories(it) },
+                ),
                 applier = applier,
             )
             val run = runner.run(
                 PartsRunSetup(
-                    host = syncPreferences.clientHost.get(),
-                    apiKeyDigest = apiKeyDigest(syncPreferences.clientAPIKey.get().trim()),
+                    host = api.host,
+                    apiKeyDigest = api.keyDigest,
                     serverParts = serverParts,
                     startedAt = startedAt,
                 ),
@@ -200,7 +186,7 @@ class SyncYomiSyncService(
     private suspend fun doSyncV2(syncData: SyncData, full: Boolean): SyncResult {
         val backup = syncData.backup ?: return SyncResult(null, changed = false, protocolV2 = true)
 
-        submitDeletions()
+        submitPendingDeletions()
 
         val pendingDeleted = syncPreferences.pendingDeletedCategoryUids.get()
         val answer = try {
@@ -270,22 +256,8 @@ class SyncYomiSyncService(
         capabilities ?: api.capabilities().also { capabilities = it }
 
     private suspend fun pullSyncData(): Pair<SyncData?, String> {
-        val host = syncPreferences.clientHost.get()
-        val downloadUrl = "$host/api/sync/content"
-
-        val headersBuilder = api.baseHeaders()
         val lastETag = syncPreferences.lastSyncEtag.get()
-        if (lastETag != "") {
-            headersBuilder.add("If-None-Match", lastETag)
-        }
-        val headers = headersBuilder.build()
-
-        val downloadRequest = GET(
-            url = downloadUrl,
-            headers = headers,
-        )
-
-        val response = http.sendOnce(downloadRequest, LONG_CALL_TIMEOUT)
+        val response = api.pullContent(ifNoneMatch = lastETag)
 
         if (response.code == HttpStatus.SC_NOT_MODIFIED) {
             // not modified
@@ -329,27 +301,12 @@ class SyncYomiSyncService(
     private suspend fun pushSyncData(syncData: SyncData, eTag: String): Boolean {
         val backup = syncData.backup ?: return true
 
-        val host = syncPreferences.clientHost.get()
-        val uploadUrl = "$host/api/sync/content"
-
-        val headersBuilder = api.baseHeaders().add("Content-Encoding", "gzip")
-        if (eTag.isNotEmpty()) {
-            headersBuilder.add("If-Match", eTag)
-        }
-        val headers = headersBuilder.build()
-
         val body = BackupRequestBody(backup, protoBuf, gzip = true)
         if (body.metaBytes.isEmpty() && backup.backupManga.isEmpty()) {
             throw IllegalStateException(context.stringResource(MR.strings.empty_backup_error))
         }
 
-        val uploadRequest = PUT(
-            url = uploadUrl,
-            headers = headers,
-            body = body,
-        )
-
-        val response = http.sendOnce(uploadRequest, LONG_CALL_TIMEOUT)
+        val response = api.pushContent(body, ifMatch = eTag)
 
         if (response.isSuccessful) {
             val newETag = response.headers["ETag"]
@@ -390,13 +347,25 @@ class SyncYomiSyncService(
      * only once the server acknowledged it. The whole pending set goes out at once: the server has no item
      * cap, only a 64 MB body limit.
      */
-    private suspend fun submitDeletions() {
-        val chapters = syncPreferences.pendingDeletedChapterKeys.get()
-        val manga = syncPreferences.pendingDeletedMangaKeys.get()
+    private suspend fun pendingDeletions() = DeletionQueue(
+        chapters = syncPreferences.pendingDeletedChapterKeys.get(),
+        manga = syncPreferences.pendingDeletedMangaKeys.get(),
         // SY -->
-        val history = historyRepository.getPendingHistoryDeletions()
+        history = historyRepository.getPendingHistoryDeletions(),
         // SY <--
-        if (chapters.isEmpty() && manga.isEmpty() && history.isEmpty()) return
+    )
+
+    private suspend fun submitPendingDeletions() {
+        val queue = pendingDeletions()
+        if (!queue.isEmpty) submitDeletions(queue)
+    }
+
+    private suspend fun submitDeletions(queue: DeletionQueue): Boolean {
+        val chapters = queue.chapters
+        val manga = queue.manga
+        // SY -->
+        val history = queue.history
+        // SY <--
 
         val items = deletionItems(chapters, manga, history)
 
@@ -406,11 +375,11 @@ class SyncYomiSyncService(
             throw e
         } catch (e: Exception) {
             logcat(LogPriority.WARN) { "SyncYomi v2 deletions not sent: ${e.message}" }
-            return
+            return false
         }
         if (result == DeletionsResult.REJECTED) {
             logcat(LogPriority.WARN) { "SyncYomi v2 deletions not applied" }
-            return
+            return false
         }
         // Only drop the keys that were sent; anything queued during the request stays pending.
         syncPreferences.forgetDeletedChapters(chapters)
@@ -429,5 +398,6 @@ class SyncYomiSyncService(
         }
         // SY <--
         logcat(LogPriority.DEBUG) { "SyncYomi v2 deletions applied: ${items.size} items" }
+        return true
     }
 }

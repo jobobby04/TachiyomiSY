@@ -17,7 +17,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -307,18 +306,20 @@ class SyncYomiApiTest {
 
         val failure = runCatching { api(server, apiKey = "to\u0000ken").capabilities() }.exceptionOrNull()
 
-        assertTrue(failure is SyncYomiException)
-        assertFalse(failure!!.message!!.contains("to"))
+        assertEquals(INVALID_HEADER_MESSAGE, failure!!.message)
+        assertFalse(failure.message!!.contains("to\u0000ken"))
         assertTrue(server.requests.isEmpty())
     }
 
     @Test
-    fun `merges get 15 minutes and the other calls one minute`() = runTest {
+    fun `only the fixed size calls carry a call timeout`() = runTest {
         val server = FakeSyncServer(
             reply(200, encoded(backup()), answerHeaders()),
             reply(200, "{}"),
             reply(200, "{}"),
             reply(200),
+            reply(200, encoded(backup()), mapOf("ETag" to "e")),
+            reply(200, "", mapOf("ETag" to "e")),
         )
         val api = api(server)
 
@@ -326,8 +327,66 @@ class SyncYomiApiTest {
         api.capabilities()
         api.postDeletions(items)
         api.postEvent("{}")
+        api.pullContent(ifNoneMatch = "")
+        api.pushContent(BackupRequestBody(backup(), ProtoBuf, gzip = true), ifMatch = "")
 
-        assertEquals(listOf(15.minutes, 1.minutes, 1.minutes, 1.minutes), server.callTimeouts)
+        assertEquals(
+            listOf(Duration.ZERO, 60.seconds, Duration.ZERO, 10.seconds, Duration.ZERO, Duration.ZERO),
+            server.callTimeouts,
+        )
+    }
+
+    @Test
+    fun `a v1 pull sends the etag it holds and hands back the answer`() = runTest {
+        val server = FakeSyncServer(reply(304))
+
+        val answer = api(server).pullContent(ifNoneMatch = "etag-1")
+
+        assertEquals(304, answer.code)
+        val request = server.requests.single()
+        assertEquals("etag-1", request.headers["If-None-Match"])
+        assertEquals("http://sync.example/api/sync/content", request.url.toString())
+        assertEquals("secret", request.headers["X-API-Token"])
+    }
+
+    @Test
+    fun `a v1 pull without an etag sends no condition`() = runTest {
+        val server = FakeSyncServer(reply(404))
+
+        val answer = api(server).pullContent(ifNoneMatch = "")
+
+        assertEquals(404, answer.code)
+        assertNull(server.requests.single().headers["If-None-Match"])
+    }
+
+    @Test
+    fun `a v1 push is conditional on the etag and carries the gzipped library`() = runTest {
+        val server = FakeSyncServer(reply(412))
+
+        val answer = api(server).pushContent(BackupRequestBody(backup("/a"), ProtoBuf, gzip = true), ifMatch = "etag-1")
+
+        assertEquals(412, answer.code)
+        val request = server.requests.single()
+        assertEquals("PUT", request.method)
+        assertEquals("etag-1", request.headers["If-Match"])
+        assertEquals("gzip", request.headers["Content-Encoding"])
+        assertEquals(listOf("/a"), uploaded(server.bodies.single()).backupManga.map { it.url })
+    }
+
+    @Test
+    fun `a v1 call redirected elsewhere fails with the same fixed message`() = runTest {
+        val server = FakeSyncServer(
+            reply(302, "<a href=evil>moved</a>", mapOf("Location" to "https://evil.example/")),
+            reply(307, "moved", mapOf("Location" to "https://evil.example/")),
+        )
+        val api = api(server)
+
+        val pull = runCatching { api.pullContent(ifNoneMatch = "") }.exceptionOrNull() as SyncYomiException
+        val push = runCatching { api.pushContent(BackupRequestBody(backup(), ProtoBuf, gzip = true), ifMatch = "") }
+            .exceptionOrNull() as SyncYomiException
+
+        assertEquals(REDIRECT_MESSAGE, pull.message)
+        assertEquals(REDIRECT_MESSAGE, push.message)
     }
 
     @Test

@@ -1,8 +1,10 @@
 package eu.kanade.tachiyomi.data.sync.service
 
 import eu.kanade.tachiyomi.data.backup.models.Backup
+import eu.kanade.tachiyomi.data.sync.apiKeyDigest
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.POST
+import eu.kanade.tachiyomi.network.PUT
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -12,6 +14,7 @@ import okhttp3.Headers
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.apache.http.HttpStatus
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * SY-specific file
@@ -20,9 +23,11 @@ internal const val PAYLOAD_TOO_LARGE_MESSAGE =
     "The upload is larger than the server's limit. Raise syncMaxBodySizeMB on the server."
 
 private const val PARTS_FEATURE = "parts"
-private const val REDIRECT_MESSAGE =
+private val CAPABILITIES_CALL_TIMEOUT = 60.seconds
+private val EVENT_CALL_TIMEOUT = 10.seconds
+internal const val REDIRECT_MESSAGE =
     "The sync server address redirects elsewhere. Enter the final address of the server in the sync settings."
-private const val INVALID_HEADER_MESSAGE =
+internal const val INVALID_HEADER_MESSAGE =
     "The sync API key or the device name has a character that cannot be sent. Enter the API key again."
 
 internal open class SyncYomiException(message: String?, val code: Int? = null) : Exception(message)
@@ -84,7 +89,7 @@ private data class FullSyncBody(val parts: Int = 1)
 
 internal class SyncYomiApi(
     private val http: RetryingHttp,
-    private val host: String,
+    val host: String,
     apiKey: String,
     private val deviceId: String,
     private val deviceName: String,
@@ -94,10 +99,12 @@ internal class SyncYomiApi(
 
     private val apiKey = apiKey.trim()
 
+    val keyDigest: String = apiKeyDigest(this.apiKey)
+
     suspend fun capabilities(): Capabilities {
         val answer = http.send(
             GET(url = "$host/api/sync/v2/capabilities", headers = baseHeaders().build()),
-            QUICK_CALL_TIMEOUT,
+            CAPABILITIES_CALL_TIMEOUT,
             BODY_LIMIT_BYTES,
         )
         return when {
@@ -116,14 +123,25 @@ internal class SyncYomiApi(
                 headers = baseHeaders().build(),
                 body = body.toRequestBody(JSON_MEDIA_TYPE),
             ),
-            QUICK_CALL_TIMEOUT,
-            BODY_LIMIT_BYTES,
+            bodyLimit = BODY_LIMIT_BYTES,
         )
         return when {
             !answer.isSuccessful -> DeletionsResult.REJECTED
             deletionCoversEveryItem(answer.text(), items.size) -> DeletionsResult.CONFIRMED
             else -> DeletionsResult.ACCEPTED
         }
+    }
+
+    suspend fun pullContent(ifNoneMatch: String): HttpAnswer {
+        val headers = baseHeaders()
+        if (ifNoneMatch.isNotEmpty()) headers.add("If-None-Match", ifNoneMatch)
+        return notRedirected(http.sendOnce(GET(url = "$host/api/sync/content", headers = headers.build())))
+    }
+
+    suspend fun pushContent(body: BackupRequestBody, ifMatch: String): HttpAnswer {
+        val headers = baseHeaders().add("Content-Encoding", "gzip")
+        if (ifMatch.isNotEmpty()) headers.add("If-Match", ifMatch)
+        return notRedirected(http.sendOnce(PUT(url = "$host/api/sync/content", headers = headers.build(), body = body)))
     }
 
     suspend fun postEvent(jsonBody: String) {
@@ -133,7 +151,7 @@ internal class SyncYomiApi(
                 headers = baseHeaders().build(),
                 body = jsonBody.toRequestBody(JSON_MEDIA_TYPE),
             ),
-            QUICK_CALL_TIMEOUT,
+            EVENT_CALL_TIMEOUT,
             BODY_LIMIT_BYTES,
         )
     }
@@ -154,7 +172,6 @@ internal class SyncYomiApi(
                 headers = headers.build(),
                 body = BackupRequestBody(request.backup, protoBuf, gzip = true),
             ),
-            LONG_CALL_TIMEOUT,
         )
         if (!answer.isSuccessful) throw rejection(answer)
 
@@ -191,7 +208,12 @@ internal class SyncYomiApi(
         )
     }
 
-    fun baseHeaders(): Headers.Builder = try {
+    private fun notRedirected(answer: HttpAnswer): HttpAnswer {
+        if (answer.isRedirect) throw SyncYomiException(REDIRECT_MESSAGE, answer.code)
+        return answer
+    }
+
+    private fun baseHeaders(): Headers.Builder = try {
         Headers.Builder()
             .add("X-API-Token", apiKey)
             .add("X-Device-ID", deviceId)
