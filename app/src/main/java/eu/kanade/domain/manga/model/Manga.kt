@@ -50,8 +50,8 @@ fun Manga.toSManga(): SManga = SManga.create().also {
     it.memo = memo
 }
 
+// SY -->
 fun Manga.copyFrom(other: SManga): Manga {
-    // SY -->
     val author = other.author ?: ogAuthor
     val artist = other.artist ?: ogArtist
     val thumbnailUrl = other.thumbnail_url ?: ogThumbnailUrl
@@ -61,23 +61,19 @@ fun Manga.copyFrom(other: SManga): Manga {
     } else {
         ogGenre
     }
-    // SY <--
     return this.copy(
-        // SY -->
         ogAuthor = author,
         ogArtist = artist,
         ogThumbnailUrl = thumbnailUrl,
         ogDescription = description,
         ogGenre = genres,
-        // SY <--
-        // SY -->
         ogStatus = other.status.toLong(),
-        // SY <--
         updateStrategy = other.update_strategy,
         initialized = other.initialized && initialized,
         memo = other.memo,
     )
 }
+// SY <--
 
 fun Manga.hasCustomCover(coverCache: CoverCache): Boolean {
     return coverCache.hasCustomCover(id)
