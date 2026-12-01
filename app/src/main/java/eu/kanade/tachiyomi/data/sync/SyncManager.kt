@@ -17,6 +17,7 @@ import eu.kanade.tachiyomi.data.sync.service.SyncData
 import eu.kanade.tachiyomi.data.sync.service.SyncResult
 import eu.kanade.tachiyomi.data.sync.service.SyncYomiSyncService
 import eu.kanade.tachiyomi.util.system.workManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.serialization.json.Json
@@ -84,7 +85,7 @@ class SyncManager(
      * This function retrieves local data (favorites, manga, extensions, and categories)
      * from the database using the BackupManager, then synchronizes the data with a sync service.
      */
-    suspend fun syncData() {
+    suspend fun syncData(): SyncOutcome {
         // Epoch seconds. Everything modified before this instant is in this upload; the next delta starts here.
         val syncStart = Clock.System.now().epochSeconds
 
@@ -136,9 +137,10 @@ class SyncManager(
         val full = try {
             syncService?.needsFullSync() ?: true
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logcat(LogPriority.ERROR, e) { "Failed to probe sync server" }
             notifier.showSyncError(e.message)
-            return
+            return outcomeOf(e)
         }
 
         val databaseManga = if (full) {
@@ -170,13 +172,13 @@ class SyncManager(
             backup = backup,
         )
 
-        val result: SyncResult = syncService?.doSync(syncData, full) ?: return
+        val result: SyncResult = syncService?.doSync(syncData, full) ?: return SyncOutcome.FAILED
         val remoteBackup = result.backup
 
         if (remoteBackup == null) {
             logcat(LogPriority.DEBUG) { "Skip restore due to network issues" }
             // should we call showSyncError?
-            return
+            return outcomeOf(result.failure)
         }
 
         val nothingNew = remoteBackup === syncData.backup || (result.protocolV2 && !result.changed)
@@ -188,14 +190,14 @@ class SyncManager(
                 remoteBackup.backupSources.isEmpty()
             ) {
                 notifier.showSyncError("No data found on remote server.")
-                return
+                return SyncOutcome.FAILED
             }
 
             // Check if it's first sync based on lastSyncTimestamp
             if (syncPreferences.lastSyncTimestamp.get() == 0L && databaseManga.isNotEmpty()) {
                 // It's first sync no need to restore data. (just update remote data)
                 finishWithSuccess(syncStart, "Updated remote data successfully")
-                return
+                return SyncOutcome.COMPLETED
             }
         }
 
@@ -224,6 +226,7 @@ class SyncManager(
 
             ApplyOutcome.NOT_WRITTEN -> logcat(LogPriority.ERROR) { "Failed to write sync data to file" }
         }
+        return if (outcome.isSettled) SyncOutcome.COMPLETED else SyncOutcome.FAILED
     }
 
     private suspend fun applyRemote(remoteBackup: Backup, backup: Backup, syncOptions: SyncSettings): ApplyOutcome {
