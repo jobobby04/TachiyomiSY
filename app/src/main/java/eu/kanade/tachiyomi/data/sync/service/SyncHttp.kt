@@ -50,7 +50,7 @@ internal class HttpAnswer(val code: Int, val headers: Headers, val body: ByteArr
     fun preview(): String = text().take(ERROR_PREVIEW_LENGTH)
 }
 
-private fun Throwable.causedByOutOfMemory(): Boolean = generateSequence(this) { it.cause }.any { it is OutOfMemoryError }
+internal fun Throwable.causedByOutOfMemory(): Boolean = generateSequence(this) { it.cause }.any { it is OutOfMemoryError }
 
 internal class RetryingHttp(
     private val client: OkHttpClient,
