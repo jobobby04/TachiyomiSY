@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.sync
 import android.content.Context
 import android.net.Uri
 import eu.kanade.domain.sync.SyncPreferences
+import eu.kanade.domain.sync.models.SyncSettings
 import eu.kanade.tachiyomi.data.backup.create.BackupCreator
 import eu.kanade.tachiyomi.data.backup.create.BackupOptions
 import eu.kanade.tachiyomi.data.backup.models.Backup
@@ -177,14 +178,9 @@ class SyncManager(
             return
         }
 
-        if (remoteBackup === syncData.backup || (result.protocolV2 && !result.changed)) {
-            // nothing changed
-            logcat(LogPriority.DEBUG) { "Skip restore, nothing new on the remote" }
-            finishWithSuccess(syncStart, "Sync completed successfully")
-            return
-        }
+        val nothingNew = remoteBackup === syncData.backup || (result.protocolV2 && !result.changed)
 
-        if (!result.protocolV2) {
+        if (!nothingNew && !result.protocolV2) {
             // Stop the sync early if the remote backup is null or empty
             if (remoteBackup.backupManga.isEmpty() &&
                 remoteBackup.backupCategories.isEmpty() &&
@@ -202,6 +198,34 @@ class SyncManager(
             }
         }
 
+        val outcome = if (nothingNew) {
+            // nothing changed
+            logcat(LogPriority.DEBUG) { "Skip restore, nothing new on the remote" }
+            ApplyOutcome.NOTHING_TO_APPLY
+        } else {
+            applyRemote(remoteBackup, backup, syncOptions)
+        }
+        if (result.protocolV2) syncPreferences.settleMergeAnswer(outcome, result.fullRequested)
+
+        when (outcome) {
+            ApplyOutcome.NOTHING_TO_APPLY -> finishWithSuccess(syncStart, "Sync completed successfully")
+
+            ApplyOutcome.APPLIED -> {
+                // update the sync timestamp
+                syncPreferences.lastSyncTimestamp.set(Date().time)
+                syncPreferences.lastPushedAt.set(syncStart)
+            }
+
+            ApplyOutcome.RESTORE_FAILED -> {
+                notifier.showSyncError("Failed to apply synced data; will retry with a full sync")
+                logcat(LogPriority.ERROR) { "Sync restore failed; requesting full sync on next run" }
+            }
+
+            ApplyOutcome.NOT_WRITTEN -> logcat(LogPriority.ERROR) { "Failed to write sync data to file" }
+        }
+    }
+
+    private suspend fun applyRemote(remoteBackup: Backup, backup: Backup, syncOptions: SyncSettings): ApplyOutcome {
         val changedManga = mangaToRestore(remoteBackup)
         // the restore below may not run, so its reset of the sync flag cannot be relied on
         syncRepository.resetMangaSyncing()
@@ -237,9 +261,7 @@ class SyncManager(
             !hasPreferenceChanges && !hasSourcePreferenceChanges &&
             !hasExtensionRepoChanges && !hasSavedSearchChanges
         ) {
-            // update the sync timestamp
-            finishWithSuccess(syncStart, "Sync completed successfully")
-            return
+            return ApplyOutcome.NOTHING_TO_APPLY
         }
 
         if (syncOptions.categories) {
@@ -257,44 +279,31 @@ class SyncManager(
 
         if (newSyncData.hasNothingToRestore()) {
             // the category deletions above were the whole change; an empty backup cannot be decoded
-            finishWithSuccess(syncStart, "Sync completed successfully")
-            return
+            return ApplyOutcome.NOTHING_TO_APPLY
         }
 
         val backupUri = writeSyncDataToCache(context, newSyncData)
         logcat(LogPriority.DEBUG) { "Got Backup Uri: $backupUri" }
-        if (backupUri != null) {
-            // Await the apply so a failed restore fails the sync instead of
-            // silently reporting success with nothing written.
-            val applied = BackupRestoreWorker.startAndAwaitSuccess(
-                context.workManager,
-                backupUri,
-                sync = true,
-                options = RestoreOptions(
-                    appSettings = syncOptions.appSettings,
-                    sourceSettings = syncOptions.sourceSettings,
-                    libraryEntries = syncOptions.libraryEntries,
-                    categories = syncOptions.categories,
-                    extensionStores = syncOptions.extensionStores,
-                    // SY -->
-                    savedSearches = syncOptions.savedSearches,
-                    // SY <--
-                ),
-            )
-            if (applied) {
-                // update the sync timestamp
-                syncPreferences.lastSyncTimestamp.set(Date().time)
-                syncPreferences.lastPushedAt.set(syncStart)
-            } else {
-                // The cursor already advanced past the data that failed to apply, so
-                // ask the server for everything on the next run to self-heal.
-                syncPreferences.fullSyncRequested.set(true)
-                notifier.showSyncError("Failed to apply synced data; will retry with a full sync")
-                logcat(LogPriority.ERROR) { "Sync restore failed; requesting full sync on next run" }
-            }
-        } else {
-            logcat(LogPriority.ERROR) { "Failed to write sync data to file" }
-        }
+        if (backupUri == null) return ApplyOutcome.NOT_WRITTEN
+
+        // Await the apply so a failed restore fails the sync instead of
+        // silently reporting success with nothing written.
+        val applied = BackupRestoreWorker.startAndAwaitSuccess(
+            context.workManager,
+            backupUri,
+            sync = true,
+            options = RestoreOptions(
+                appSettings = syncOptions.appSettings,
+                sourceSettings = syncOptions.sourceSettings,
+                libraryEntries = syncOptions.libraryEntries,
+                categories = syncOptions.categories,
+                extensionStores = syncOptions.extensionStores,
+                // SY -->
+                savedSearches = syncOptions.savedSearches,
+                // SY <--
+            ),
+        )
+        return if (applied) ApplyOutcome.APPLIED else ApplyOutcome.RESTORE_FAILED
     }
 
     private fun finishWithSuccess(syncStart: Long, message: String) {

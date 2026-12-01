@@ -37,6 +37,7 @@ data class SyncResult(
     val backup: Backup?,
     val changed: Boolean,
     val protocolV2: Boolean,
+    val fullRequested: Boolean = false,
 )
 
 abstract class SyncService(
