@@ -30,6 +30,7 @@ import eu.kanade.tachiyomi.ui.reader.viewer.LongStripSettings
 import eu.kanade.tachiyomi.ui.reader.viewer.ReaderPageImageView
 import eu.kanade.tachiyomi.ui.reader.viewer.Viewer
 import eu.kanade.tachiyomi.ui.reader.viewer.collectChanges
+import eu.kanade.tachiyomi.ui.reader.viewer.mouseWheelInput
 import eu.kanade.tachiyomi.ui.reader.viewer.navigation.LNavigation
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.MainScope
@@ -241,7 +242,25 @@ class WebtoonViewer(
             pageColorFilter = pageFilter
             pageViews.forEach { it.pageColorFilter = pageFilter }
         }
-        AndroidView(factory = { frame }, modifier = modifier)
+        AndroidView(
+            factory = { frame },
+            modifier = modifier.mouseWheelInput(this),
+        )
+    }
+
+    // The pinch's own step, which zooms around the centre rather than the focus
+    override fun zoomBy(factor: Float, focus: Offset) = recycler.onScale(factor)
+
+    override val isScrollable = true
+
+    /** The fraction of a pixel [scrollBy] couldn't scroll yet, as the recycler only scrolls whole ones. */
+    private var scrollRemainder = 0f
+
+    override fun scrollBy(distance: Float) {
+        scrollRemainder += distance
+        val pixels = scrollRemainder.toInt()
+        scrollRemainder -= pixels
+        recycler.scrollBy(0, pixels)
     }
 
     /**
