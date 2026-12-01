@@ -5,6 +5,7 @@ import android.os.Build
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.sync.SyncNotifier
+import eu.kanade.tachiyomi.data.sync.fullSyncDue
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -19,8 +20,6 @@ import org.apache.http.HttpStatus
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import kotlin.time.Clock
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Instant
 
 /**
  * SY-specific file
@@ -33,10 +32,6 @@ class SyncYomiSyncService(
 
     private val protoBuf: ProtoBuf,
 ) : SyncService(context, json, syncPreferences) {
-
-    private companion object {
-        val FULL_SYNC_INTERVAL = 24.hours
-    }
 
     private val api by lazy {
         SyncYomiApi(
@@ -169,14 +164,14 @@ class SyncYomiSyncService(
         return SyncResult(remote, changed = changed, protocolV2 = true)
     }
 
-    /**
-     * A full library is needed on the first sync, when the server asks for it, and once a day as a safety net.
-     */
     override suspend fun needsFullSync(): Boolean {
         if (!supportsV2()) return true
-        if (syncPreferences.syncCursor.get() == 0L || syncPreferences.fullSyncRequested.get()) return true
-        val lastFull = syncPreferences.lastFullSync.get()
-        return lastFull == 0L || Clock.System.now() - Instant.fromEpochMilliseconds(lastFull) > FULL_SYNC_INTERVAL
+        return fullSyncDue(
+            cursor = syncPreferences.syncCursor.get(),
+            fullRequested = syncPreferences.fullSyncRequested.get(),
+            lastFullSyncMillis = syncPreferences.lastFullSync.get(),
+            now = Clock.System.now(),
+        )
     }
 
     /**
