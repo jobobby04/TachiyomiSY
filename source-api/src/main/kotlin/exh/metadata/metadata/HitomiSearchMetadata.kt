@@ -28,6 +28,8 @@ class HitomiSearchMetadata : RaisedSearchMetadata() {
 
     var hlId: String? = null
 
+    var uploader: String? = null
+
     var title by titleDelegate(TITLE_TYPE_MAIN)
 
     var thumbnailUrl: String? = null

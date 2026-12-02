@@ -54,7 +54,6 @@ import exh.source.ExhPreferences
 import exh.ui.login.EhLoginActivity
 import exh.util.UriFilter
 import exh.util.UriGroup
-import exh.util.asObservableWithAsyncStacktrace
 import exh.util.dropBlank
 import exh.util.ignore
 import exh.util.nullIfBlank
@@ -94,7 +93,6 @@ import org.jsoup.nodes.Element
 import org.jsoup.nodes.TextNode
 import rx.Observable
 import tachiyomi.core.common.preference.PreferenceStore
-import tachiyomi.core.common.util.lang.runAsObservable
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.URLEncoder
@@ -110,9 +108,6 @@ class EHentai(
     @Assisted override val id: Long,
     @Assisted val exh: Boolean,
     val context: Context,
-    override val getMangaId: MetadataSource.GetMangaId,
-    override val insertFlatMetadata: MetadataSource.InsertFlatMetadata,
-    override val getFlatMetadataById: MetadataSource.GetFlatMetadataById,
     private val galleryAdder: GalleryAdder,
     private val exhPreferences: ExhPreferences,
     private val updateHelper: EHentaiUpdateHelper,
@@ -371,8 +366,6 @@ class EHentai(
         SMangaUpdate(mangaDetails?.await() ?: manga, chapterDetails?.await() ?: chapters)
     }
 
-    suspend fun getChapterList(manga: SManga): List<SChapter> = getChapterList(manga) {}
-
     suspend fun getChapterList(manga: SManga, throttleFunc: suspend () -> Unit): List<SChapter> {
         // Pull all the way to the root gallery
         // We can't do this with RxJava or we run into stack overflows on shit like this:
@@ -448,15 +441,6 @@ class EHentai(
                 )
             }.reversed() + self
         }
-    }
-
-    @Deprecated("Use the 1.x API instead", replaceWith = ReplaceWith("getChapterList"))
-    @Suppress("DEPRECATION")
-    override fun fetchChapterList(manga: SManga) = fetchChapterList(manga) {}
-
-    @Deprecated("Use the 1.x API instead", replaceWith = ReplaceWith("getChapterList"))
-    fun fetchChapterList(manga: SManga, throttleFunc: suspend () -> Unit) = runAsObservable {
-        getChapterList(manga, throttleFunc)
     }
 
     @Deprecated("Use the 1.x API instead", replaceWith = ReplaceWith("getPageList"))
@@ -643,53 +627,6 @@ class EHentai(
                 it.newBuilder().cacheControl(cacheControl).build()
             }
         }
-    }
-
-    /**
-     * Returns an observable with the updated details for a manga. Normally it's not needed to
-     * override this method.
-     *
-     * @param manga the manga to be updated.
-     */
-    @Deprecated("Use the 1.x API instead", replaceWith = ReplaceWith("getMangaDetails"))
-    override fun fetchMangaDetails(manga: SManga): Observable<SManga> {
-        return client.newCall(mangaDetailsRequest(manga))
-            .asObservableWithAsyncStacktrace()
-            .flatMap { (stacktrace, response) ->
-                if (response.isSuccessful) {
-                    // Pull to most recent
-                    val doc = response.asJsoup()
-                    val newerGallery = doc.select("#gnd a").lastOrNull()
-                    val pre = if (
-                        newerGallery != null && DebugToggles.PULL_TO_ROOT_WHEN_LOADING_EXH_MANGA_DETAILS.isEnabled(preferenceStore)
-                    ) {
-                        manga.url = EHentaiSearchMetadata.normalizeUrl(newerGallery.attr("href"))
-                        client.newCall(mangaDetailsRequest(manga))
-                            .asObservableSuccess().map { it.asJsoup() }
-                    } else {
-                        Observable.just(doc)
-                    }
-
-                    pre.flatMap {
-                        @Suppress("DEPRECATION")
-                        parseToMangaCompletable(manga, it).andThen(
-                            Observable.just(
-                                manga.apply {
-                                    initialized = true
-                                },
-                            ),
-                        )
-                    }
-                } else {
-                    response.close()
-
-                    if (response.code == 404) {
-                        throw GalleryNotFoundException(stacktrace)
-                    } else {
-                        throw Exception("HTTP error ${response.code}", stacktrace)
-                    }
-                }
-            }
     }
 
     suspend fun getMangaDetails(manga: SManga): SManga {

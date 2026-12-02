@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test
 import tachiyomi.data.InMemoryDatabase
 import tachiyomi.data.chapter.ChapterRepositoryImpl
 import tachiyomi.data.manga.MangaMergeRepositoryImpl
-import tachiyomi.data.manga.MangaMetadataRepositoryImpl
 import tachiyomi.data.manga.MangaRepositoryImpl
 import tachiyomi.data.track.TrackRepositoryImpl
 import tachiyomi.domain.backup.model.RestoredHistory
@@ -31,7 +30,6 @@ class RestoreRepositorySyncTest {
         chapterRepository = chapterRepository,
         trackRepository = TrackRepositoryImpl(db.database),
         mangaMergeRepository = MangaMergeRepositoryImpl(db.database),
-        mangaMetadataRepository = MangaMetadataRepositoryImpl(db.database),
     )
 
     @BeforeEach

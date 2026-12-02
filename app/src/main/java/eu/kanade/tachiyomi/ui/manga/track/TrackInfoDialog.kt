@@ -75,6 +75,8 @@ import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.openInBrowser
 import eu.kanade.tachiyomi.util.system.toast
 import exh.metadata.metadata.base.TrackerIdMetadata
+import exh.metadata.metadata.raiseMetadata
+import exh.metadata.metadata.syMetadata
 import exh.source.getMainSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -104,7 +106,6 @@ import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.roundedfilled.Delete
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.domain.manga.interactor.GetFlatMetadataById
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.DeleteTrack
@@ -266,7 +267,6 @@ class TrackInfoDialogHomeViewModel(
     private val refreshTracks: RefreshTracks,
     /* SY --> */
     private val trackPreferences: TrackPreferences,
-    private val getFlatMetadataById: GetFlatMetadataById,
     /* SY <-- */
 ) : ViewModel() {
 
@@ -347,17 +347,18 @@ class TrackInfoDialogHomeViewModel(
             val metadataSource = sourceManager.get(sourceId)
                 ?.getMainSource<MetadataSource<*, *>>() ?: return null
 
-            return getFlatMetadataById.await(mangaId)?.run {
-                raise(metadataSource.metaClass) as? TrackerIdMetadata
-            }?.let { metadata ->
-                when (trackerId) {
-                    trackerManager.aniList.id -> metadata.anilistId
-                    trackerManager.kitsu.id -> metadata.kitsuId
-                    trackerManager.myAnimeList.id -> metadata.myAnimeListId
-                    trackerManager.mangaUpdates.id -> metadata.mangaUpdatesId
-                    else -> null
+            val manga = getManga.await(mangaId) ?: return null
+
+            return (manga.memo.syMetadata()?.raiseMetadata(metadataSource.metaClass) as? TrackerIdMetadata)
+                ?.let { metadata ->
+                    when (trackerId) {
+                        trackerManager.aniList.id -> metadata.anilistId
+                        trackerManager.kitsu.id -> metadata.kitsuId
+                        trackerManager.myAnimeList.id -> metadata.myAnimeListId
+                        trackerManager.mangaUpdates.id -> metadata.mangaUpdatesId
+                        else -> null
+                    }
                 }
-            }
         } catch (e: Throwable) {
             logcat(LogPriority.ERROR, e) { "Failed to search manga on tracker by id" }
             return null

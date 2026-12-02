@@ -35,6 +35,8 @@ import eu.kanade.tachiyomi.source.online.MetadataSource
 import eu.kanade.tachiyomi.source.online.all.MangaDex
 import eu.kanade.tachiyomi.util.removeCovers
 import exh.metadata.metadata.RaisedSearchMetadata
+import exh.metadata.metadata.raiseMetadata
+import exh.metadata.metadata.syMetadata
 import exh.source.ExhPreferences
 import exh.source.getMainSource
 import exh.source.mangaDexSourceIds
@@ -51,7 +53,6 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -68,7 +69,6 @@ import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.chapter.interactor.SetMangaDefaultChapterFlags
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetDuplicateLibraryManga
-import tachiyomi.domain.manga.interactor.GetFlatMetadataById
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
@@ -110,7 +110,6 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
     // SY -->
     exhPreferences: ExhPreferences,
     private val uiPreferences: UiPreferences,
-    private val getFlatMetadataById: GetFlatMetadataById,
     private val deleteSavedSearchById: DeleteSavedSearchById,
     private val insertSavedSearch: InsertSavedSearch,
     private val getExhSavedSearch: GetExhSavedSearch,
@@ -242,15 +241,8 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
     // SY -->
     open fun Flow<Manga>.combineMetadata(metadata: RaisedSearchMetadata?): Flow<Pair<Manga, RaisedSearchMetadata?>> {
         val metadataSource = source!!.getMainSource<MetadataSource<*, *>>()
-        return flatMapLatest { manga ->
-            if (metadataSource != null) {
-                getFlatMetadataById.subscribe(manga.id)
-                    .map { flatMetadata ->
-                        manga to (flatMetadata?.raise(metadataSource.metaClass) ?: metadata)
-                    }
-            } else {
-                flowOf(manga to null)
-            }
+        return map { manga ->
+            manga to (metadataSource?.let { manga.memo.syMetadata()?.raiseMetadata(it.metaClass) ?: metadata })
         }
     }
     // SY <--

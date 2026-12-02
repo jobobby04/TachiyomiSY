@@ -30,7 +30,6 @@ import tachiyomi.domain.category.interactor.SetMangaCategories
 import tachiyomi.domain.chapter.interactor.SetMangaDefaultChapterFlags
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetDuplicateLibraryManga
-import tachiyomi.domain.manga.interactor.GetFlatMetadataById
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
@@ -61,7 +60,6 @@ class MangaDexFollowsViewModel(
     getIncognitoState: GetIncognitoState,
     exhPreferences: ExhPreferences,
     uiPreferences: UiPreferences,
-    getFlatMetadataById: GetFlatMetadataById,
     deleteSavedSearchById: DeleteSavedSearchById,
     insertSavedSearch: InsertSavedSearch,
     getExhSavedSearch: GetExhSavedSearch,
@@ -85,7 +83,6 @@ class MangaDexFollowsViewModel(
     exhPreferences = exhPreferences,
     uiPreferences = uiPreferences,
     appScope = appScope,
-    getFlatMetadataById = getFlatMetadataById,
     deleteSavedSearchById = deleteSavedSearchById,
     insertSavedSearch = insertSavedSearch,
     getExhSavedSearch = getExhSavedSearch,

@@ -73,7 +73,6 @@ import tachiyomi.domain.manga.interactor.DeleteFavoriteEntries
 import tachiyomi.domain.manga.interactor.GetAllManga
 import tachiyomi.domain.manga.interactor.GetExhFavoriteMangaWithMetadata
 import tachiyomi.domain.manga.interactor.GetFavorites
-import tachiyomi.domain.manga.interactor.GetFlatMetadataById
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.ResetViewerFlags
 import tachiyomi.domain.source.service.SourceManager
@@ -142,7 +141,6 @@ interface AppGraph : ViewModelGraph {
     val getChaptersByMangaId: GetChaptersByMangaId
     val pagePreviewCache: PagePreviewCache
     val googleDriveService: GoogleDriveService
-    val getFlatMetadataById: GetFlatMetadataById
     val deleteFavoriteEntries: DeleteFavoriteEntries
     val getExhFavoriteMangaWithMetadata: GetExhFavoriteMangaWithMetadata
     val preferenceStore: PreferenceStore

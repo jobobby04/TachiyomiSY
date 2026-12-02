@@ -49,9 +49,6 @@ import java.util.Calendar
 class NineHentai(
     @Assisted delegate: HttpSource,
     val context: Context,
-    override val getMangaId: MetadataSource.GetMangaId,
-    override val insertFlatMetadata: MetadataSource.InsertFlatMetadata,
-    override val getFlatMetadataById: MetadataSource.GetFlatMetadataById,
     private val galleryAdder: GalleryAdder,
 ) :
     DelegatedHttpSource(delegate),
@@ -201,7 +198,7 @@ class NineHentai(
     }
 
     override suspend fun getPagePreviewList(manga: SManga, chapters: List<SChapter>, page: Int): PagePreviewPage {
-        val metadata = fetchOrLoadMetadata(manga.id()) { fetchGallery(manga) }
+        val metadata = fetchOrLoadMetadata(manga) { fetchGallery(manga) }
         return PagePreviewPage(
             page,
             (1..(metadata.pageCount ?: 0)).mapNotNull { index ->

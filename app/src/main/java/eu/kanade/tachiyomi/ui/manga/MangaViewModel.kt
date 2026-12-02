@@ -66,7 +66,8 @@ import exh.eh.EHentaiUpdateHelper
 import exh.log.xLogD
 import exh.md.utils.FollowStatus
 import exh.metadata.metadata.RaisedSearchMetadata
-import exh.metadata.metadata.base.FlatMetadata
+import exh.metadata.metadata.raiseMetadata
+import exh.metadata.metadata.syMetadata
 import exh.source.MERGED_SOURCE_ID
 import exh.source.getMainSource
 import exh.source.isEhBasedManga
@@ -122,7 +123,6 @@ import tachiyomi.domain.chapter.service.getChapterSort
 import tachiyomi.domain.chapter.service.missingChaptersCount
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetDuplicateLibraryManga
-import tachiyomi.domain.manga.interactor.GetFlatMetadataById
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.GetMangaWithChapters
 import tachiyomi.domain.manga.interactor.GetMergedEntriesById
@@ -173,7 +173,6 @@ class MangaViewModel(
     private val getMergedMangaById: GetMergedMangaById,
     private val getMergedEntriesById: GetMergedEntriesById,
     private val smartSearchMerge: SmartSearchMerge,
-    private val getFlatMetadata: GetFlatMetadataById,
     private val getPagePreviews: GetPagePreviews,
     private val upsertTrack: UpsertTrack,
     private val setMangaUserInfo: SetMangaUserInfo,
@@ -332,9 +331,9 @@ class MangaViewModel(
         downloadCache.changes.pausedWhileUnsubscribed(),
         downloadManager.queueState.pausedWhileUnsubscribed(),
         // SY -->
-        combine(getFlatMetadata.subscribe(mangaId).distinctUntilChanged(), mergedData, mangaInfoEdits, ::Triple),
+        combine(mergedData, mangaInfoEdits, ::Pair),
         // SY <--
-    ) { (manga, chapters), _, _, /* SY --> */ (flatMetadata, mergedData, mangaInfoEdits) /* SY <-- */ ->
+    ) { (manga, chapters), _, _, /* SY --> */ (mergedData, mangaInfoEdits) /* SY <-- */ ->
         // SY -->
         @Suppress("NAME_SHADOWING")
         val manga = if (mangaInfoEdits > 0) {
@@ -352,7 +351,7 @@ class MangaViewModel(
             sourceName = source.getNameForMangaInfo(sourcePreferences, /* SY --> */ mergedData?.sources /* SY <-- */),
             chapters = chapters.toChapterListItems(manga /* SY --> */, mergedData /* SY <-- */),
             // SY -->
-            meta = raiseMetadata(flatMetadata, source),
+            meta = raiseMetadata(manga, source),
             mergedData = mergedData,
             // SY <--
         )
@@ -611,13 +610,9 @@ class MangaViewModel(
     }
 
     // SY -->
-    private fun raiseMetadata(flatMetadata: FlatMetadata?, source: Source): RaisedSearchMetadata? {
-        return if (flatMetadata != null) {
-            val metaClass = source.getMainSource<MetadataSource<*, *>>()?.metaClass
-            if (metaClass != null) flatMetadata.raise(metaClass) else null
-        } else {
-            null
-        }
+    private fun raiseMetadata(manga: Manga, source: Source): RaisedSearchMetadata? {
+        val metaClass = source.getMainSource<MetadataSource<*, *>>()?.metaClass ?: return null
+        return manga.memo.syMetadata()?.raiseMetadata(metaClass)
     }
 
     fun updateMangaInfo(
