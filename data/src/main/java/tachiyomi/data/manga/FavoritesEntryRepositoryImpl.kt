@@ -1,6 +1,7 @@
 package tachiyomi.data.manga
 
 import app.cash.sqldelight.async.coroutines.awaitAsList
+import kotlinx.coroutines.CancellationException
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.Database
@@ -75,6 +76,12 @@ class FavoritesEntryRepositoryImpl(
             .awaitAsList()
     }
 
+    override suspend fun selectAllAlternatives(): List<FavoriteEntryAlternative> {
+        return database.eh_favoritesQueries
+            .selectAllAlternatives(::mapFavoriteEntryAlternative)
+            .awaitAsList()
+    }
+
     override suspend fun addAlternative(favoriteEntryAlternative: FavoriteEntryAlternative) {
         try {
             database.eh_favoritesQueries.addAlternative(
@@ -83,7 +90,10 @@ class FavoritesEntryRepositoryImpl(
                 gid = favoriteEntryAlternative.gid,
                 token = favoriteEntryAlternative.token,
             )
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
+            // Duplicate pairs are expected when the same merge runs twice
             logcat(LogPriority.INFO, e)
         }
     }
@@ -93,14 +103,24 @@ class FavoritesEntryRepositoryImpl(
         token: String,
         title: String,
         category: Long,
-        otherGid: String?,
-        otherToken: String?,
     ): FavoriteEntry {
         return FavoriteEntry(
             gid = gid,
             token = token,
             title = title,
             category = category.toInt(),
+        )
+    }
+
+    private fun mapFavoriteEntryAlternative(
+        gid: String,
+        token: String,
+        otherGid: String,
+        otherToken: String,
+    ): FavoriteEntryAlternative {
+        return FavoriteEntryAlternative(
+            gid = gid,
+            token = token,
             otherGid = otherGid,
             otherToken = otherToken,
         )

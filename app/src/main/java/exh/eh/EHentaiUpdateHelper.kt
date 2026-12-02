@@ -148,9 +148,8 @@ class EHentaiUpdateHelper(
             }
 
             // Update favorites entry database
-            val favoriteEntryUpdate = getFavoriteEntryAlternative(accepted, toDiscard)
-            if (favoriteEntryUpdate != null) {
-                insertFavoriteEntryAlternative.await(favoriteEntryUpdate)
+            getFavoriteEntryAlternatives(accepted, toDiscard).forEach {
+                insertFavoriteEntryAlternative.await(it)
             }
 
             // Copy categories from all chains to accepted manga
@@ -175,21 +174,23 @@ class EHentaiUpdateHelper(
         }
     }
 
-    private fun getFavoriteEntryAlternative(
+    private fun getFavoriteEntryAlternatives(
         accepted: ChapterChain,
         toDiscard: List<ChapterChain>,
-    ): FavoriteEntryAlternative? {
-        val favorite = toDiscard.find { it.manga.favorite } ?: return null
-
+    ): List<FavoriteEntryAlternative> {
         val gid = EHentaiSearchMetadata.galleryId(accepted.manga.url)
         val token = EHentaiSearchMetadata.galleryToken(accepted.manga.url)
 
-        return FavoriteEntryAlternative(
-            otherGid = gid,
-            otherToken = token,
-            gid = EHentaiSearchMetadata.galleryId(favorite.manga.url),
-            token = EHentaiSearchMetadata.galleryToken(favorite.manga.url),
-        )
+        return toDiscard
+            .filter { it.manga.favorite }
+            .map {
+                FavoriteEntryAlternative(
+                    otherGid = gid,
+                    otherToken = token,
+                    gid = EHentaiSearchMetadata.galleryId(it.manga.url),
+                    token = EHentaiSearchMetadata.galleryToken(it.manga.url),
+                )
+            }
     }
 
     private fun getHistory(

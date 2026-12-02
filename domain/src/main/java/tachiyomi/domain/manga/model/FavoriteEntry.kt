@@ -13,10 +13,6 @@ data class FavoriteEntry(
 
     val token: String,
 
-    val otherGid: String? = null,
-
-    val otherToken: String? = null,
-
     val category: Int = -1,
 ) {
     fun getUrl() = EHentaiSearchMetadata.idAndTokenToUrl(gid, token)

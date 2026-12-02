@@ -20,6 +20,7 @@ import tachiyomi.domain.manga.interactor.GetFavorites
 import tachiyomi.domain.manga.interactor.ReplaceFavoriteEntries
 import tachiyomi.domain.manga.interactor.UpsertFavoriteEntries
 import tachiyomi.domain.manga.model.FavoriteEntry
+import tachiyomi.domain.manga.model.FavoriteEntryAlternative
 import tachiyomi.domain.manga.model.Manga
 import kotlin.time.Instant
 
@@ -50,15 +51,23 @@ class LocalFavoritesStorageTest {
         gid: String,
         token: String,
         category: Int,
-        otherGid: String? = null,
-        otherToken: String? = null,
     ) = FavoriteEntry(
         title = "t",
         gid = gid,
         token = token,
+        category = category,
+    )
+
+    private fun alternative(
+        gid: String,
+        token: String,
+        otherGid: String,
+        otherToken: String,
+    ) = FavoriteEntryAlternative(
+        gid = gid,
+        token = token,
         otherGid = otherGid,
         otherToken = otherToken,
-        category = category,
     )
 
     private fun parsedManga(fav: Int, url: String) =
@@ -69,6 +78,7 @@ class LocalFavoritesStorageTest {
         allCategories: List<Category>,
         mangaToCategories: Map<Long, List<Category>>,
         snapshot: List<FavoriteEntry>,
+        alternatives: List<FavoriteEntryAlternative> = emptyList(),
         upsertFavoriteEntries: UpsertFavoriteEntries = mockk(),
         deleteSpecificFavoriteEntries: DeleteSpecificFavoriteEntries = mockk(),
         replaceFavoriteEntries: ReplaceFavoriteEntries = mockk(),
@@ -83,7 +93,7 @@ class LocalFavoritesStorageTest {
         }
 
         val getFavoriteEntries = mockk<GetFavoriteEntries>()
-        coEvery { getFavoriteEntries.await() } returns snapshot
+        coEvery { getFavoriteEntries.await() } returns (snapshot to alternatives)
 
         return LocalFavoritesStorage(
             getFavorites = getFavorites,
@@ -151,13 +161,50 @@ class LocalFavoritesStorageTest {
             favorites = listOf(manga(1, "/g/A/a1")),
             allCategories = listOf(category(1, "a", 0)),
             mangaToCategories = mapOf(1L to listOf(category(1, "a", 0))),
-            snapshot = listOf(entry("B", "b1", 0, otherGid = "A", otherToken = "a1")),
+            snapshot = listOf(entry("B", "b1", 0)),
+            alternatives = listOf(alternative("B", "b1", "A", "a1")),
         )
 
         val changeSet = storage.getChangedDbEntries()
 
         changeSet.added.shouldBeEmpty()
         changeSet.removed.shouldBeEmpty()
+    }
+
+    @Test
+    fun `chained alternatives prevent a false removal`() = runTest {
+        // g2 was merged into g1, then g1 was merged into g3; the db now has g3.
+        val storage = buildStorage(
+            favorites = listOf(manga(1, "/g/g3/t3")),
+            allCategories = listOf(category(1, "a", 0)),
+            mangaToCategories = mapOf(1L to listOf(category(1, "a", 0))),
+            snapshot = listOf(entry("g1", "t1", 0)),
+            alternatives = listOf(
+                alternative("g1", "t1", "g2", "t2"),
+                alternative("g3", "t3", "g1", "t1"),
+            ),
+        )
+
+        val changeSet = storage.getChangedDbEntries()
+
+        changeSet.added.shouldBeEmpty()
+        changeSet.removed.shouldBeEmpty()
+    }
+
+    @Test
+    fun `gallery with alternatives is removed when absent from db`() = runTest {
+        val storage = buildStorage(
+            favorites = emptyList(),
+            allCategories = emptyList(),
+            mangaToCategories = emptyMap(),
+            snapshot = listOf(entry("g1", "t1", 0)),
+            alternatives = listOf(alternative("g1", "t1", "g2", "t2")),
+        )
+
+        val changeSet = storage.getChangedDbEntries()
+
+        changeSet.added.shouldBeEmpty()
+        changeSet.removed shouldBe listOf(entry("g1", "t1", 0))
     }
 
     @Test
