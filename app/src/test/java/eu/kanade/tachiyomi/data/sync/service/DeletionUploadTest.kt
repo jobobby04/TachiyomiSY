@@ -206,6 +206,8 @@ class DeletionUploadTest {
             deviceName = "Pixel",
             protoBuf = ProtoBuf,
             json = Json { ignoreUnknownKeys = true },
+            extraHeadersEnabled = false,
+            extraHeaders = "",
         ),
         syncPreferences = preferences,
         mangaRepository = mangaRepository,

@@ -26,7 +26,12 @@ class SyncYomiApiTest {
 
     private val paused = mutableListOf<Duration>()
 
-    private fun api(server: FakeSyncServer, apiKey: String = "secret", extraHeaders: String = "") = SyncYomiApi(
+    private fun api(
+        server: FakeSyncServer,
+        apiKey: String = "secret",
+        extraHeaders: String = "",
+        extraHeadersEnabled: Boolean = true,
+    ) = SyncYomiApi(
         http = RetryingHttp(server.client, listOf(5.seconds, 20.seconds)) { paused += it },
         host = "http://sync.example",
         apiKey = apiKey,
@@ -34,6 +39,7 @@ class SyncYomiApiTest {
         deviceName = "Pixel",
         protoBuf = ProtoBuf,
         json = Json { ignoreUnknownKeys = true },
+        extraHeadersEnabled = extraHeadersEnabled,
         extraHeaders = extraHeaders,
     )
 
@@ -255,6 +261,15 @@ class SyncYomiApiTest {
             assertEquals("id.access", it.headers["CF-Access-Client-Id"])
             assertEquals("s3cr:et", it.headers["CF-Access-Client-Secret"])
         }
+    }
+
+    @Test
+    fun `extra headers are not sent or checked while they are switched off`() = runTest {
+        val server = FakeSyncServer(reply(200))
+
+        api(server, extraHeaders = "X-Proxy: token, not-a-header", extraHeadersEnabled = false).supportsV2()
+
+        assertNull(server.requests.single().headers["X-Proxy"])
     }
 
     @Test

@@ -76,7 +76,8 @@ internal class SyncYomiApi(
     private val deviceName: String,
     private val protoBuf: ProtoBuf,
     private val json: Json,
-    extraHeaders: String = "",
+    private val extraHeadersEnabled: Boolean,
+    extraHeaders: String,
 ) {
 
     private val apiKey = apiKey.trim()
@@ -190,6 +191,8 @@ internal class SyncYomiApi(
         } catch (_: IllegalArgumentException) {
             throw SyncYomiException(INVALID_HEADER_MESSAGE)
         }
+        if (!extraHeadersEnabled) return headers
+
         extraHeaderPairs.forEach { pair ->
             val separator = pair.indexOf(':')
             if (separator <= 0) throw SyncYomiException(INVALID_EXTRA_HEADER_MESSAGE)
