@@ -14,10 +14,11 @@ import kotlinx.coroutines.flow.toList
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.model.Category
-import tachiyomi.domain.manga.interactor.DeleteFavoriteEntries
+import tachiyomi.domain.manga.interactor.DeleteSpecificFavoriteEntries
 import tachiyomi.domain.manga.interactor.GetFavoriteEntries
 import tachiyomi.domain.manga.interactor.GetFavorites
-import tachiyomi.domain.manga.interactor.InsertFavoriteEntries
+import tachiyomi.domain.manga.interactor.ReplaceFavoriteEntries
+import tachiyomi.domain.manga.interactor.UpsertFavoriteEntries
 import tachiyomi.domain.manga.model.FavoriteEntry
 import tachiyomi.domain.manga.model.Manga
 import kotlin.time.Clock
@@ -29,9 +30,10 @@ import kotlin.time.Clock
 class LocalFavoritesStorage(
     private val getFavorites: GetFavorites,
     private val getCategories: GetCategories,
-    private val deleteFavoriteEntries: DeleteFavoriteEntries,
     private val getFavoriteEntries: GetFavoriteEntries,
-    private val insertFavoriteEntries: InsertFavoriteEntries,
+    private val upsertFavoriteEntries: UpsertFavoriteEntries,
+    private val deleteSpecificFavoriteEntries: DeleteSpecificFavoriteEntries,
+    private val replaceFavoriteEntries: ReplaceFavoriteEntries,
 ) {
 
     suspend fun getChangedDbEntries() = getFavorites.await()
@@ -50,17 +52,25 @@ class LocalFavoritesStorage(
         .parseToFavoriteEntries()
         .getChangedEntries()
 
+    suspend fun checkpointAdditions(entries: List<FavoriteEntry>) {
+        if (entries.isNotEmpty()) {
+            upsertFavoriteEntries.await(entries)
+        }
+    }
+
+    suspend fun checkpointRemovals(entries: List<FavoriteEntry>) {
+        if (entries.isNotEmpty()) {
+            deleteSpecificFavoriteEntries.await(entries)
+        }
+    }
+
     suspend fun snapshotEntries() {
         val dbMangas = getFavorites.await()
             .asFlow()
             .loadDbCategories()
             .parseToFavoriteEntries()
 
-        // Delete old snapshot
-        deleteFavoriteEntries.await()
-
-        // Insert new snapshots
-        insertFavoriteEntries.await(dbMangas.toList())
+        replaceFavoriteEntries.await(dbMangas.toList())
     }
 
     private suspend fun Flow<FavoriteEntry>.getChangedEntries(): ChangeSet {

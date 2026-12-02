@@ -22,6 +22,7 @@ class FavoritesSyncStatusTest {
      */
     private val allStatuses: List<FavoritesSyncStatus> = listOf(
         FavoritesSyncStatus.Idle,
+        FavoritesSyncStatus.Cancelled,
         FavoritesSyncStatus.Initializing,
         FavoritesSyncStatus.SyncError.NotLoggedInSyncError,
         FavoritesSyncStatus.SyncError.FailedToFetchFavorites,

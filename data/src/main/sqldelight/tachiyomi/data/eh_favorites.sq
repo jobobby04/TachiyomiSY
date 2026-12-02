@@ -31,6 +31,24 @@ insertEhFavorites:
 INSERT INTO eh_favorites(gid, token, title, category)
 VALUES (:gid, :token, :title, :category);
 
+upsertEhFavorite:
+INSERT INTO eh_favorites(gid, token, title, category)
+VALUES (:gid, :token, :title, :category)
+ON CONFLICT (gid, token) DO UPDATE SET
+    title = excluded.title,
+    category = excluded.category;
+
+deleteEhFavoriteWithAlternatives:
+DELETE FROM eh_favorites
+WHERE (gid = :gid AND token = :token)
+   OR EXISTS (
+       SELECT 1 FROM eh_favorites_alternatives A
+       WHERE (A.gid = eh_favorites.gid AND A.token = eh_favorites.token
+              AND A.otherGid = :gid AND A.otherToken = :token)
+          OR (A.otherGid = eh_favorites.gid AND A.otherToken = eh_favorites.token
+              AND A.gid = :gid AND A.token = :token)
+   );
+
 deleteAll:
 DELETE FROM eh_favorites;
 

@@ -1318,6 +1318,10 @@ class LibraryViewModel(
         favoritesSync.runSync(viewModelScope)
     }
 
+    fun cancelSync() {
+        favoritesSync.cancelSync()
+    }
+
     fun onAcceptSyncWarning() {
         exhPreferences.exhShowSyncIntro.set(false)
     }

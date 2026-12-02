@@ -7,17 +7,18 @@ import exh.source.EXH_SOURCE_ID
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
-import io.mockk.coVerifyOrder
+import io.mockk.coVerify
 import io.mockk.mockk
 import io.mockk.slot
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.category.interactor.GetCategories
 import tachiyomi.domain.category.model.Category
-import tachiyomi.domain.manga.interactor.DeleteFavoriteEntries
+import tachiyomi.domain.manga.interactor.DeleteSpecificFavoriteEntries
 import tachiyomi.domain.manga.interactor.GetFavoriteEntries
 import tachiyomi.domain.manga.interactor.GetFavorites
-import tachiyomi.domain.manga.interactor.InsertFavoriteEntries
+import tachiyomi.domain.manga.interactor.ReplaceFavoriteEntries
+import tachiyomi.domain.manga.interactor.UpsertFavoriteEntries
 import tachiyomi.domain.manga.model.FavoriteEntry
 import tachiyomi.domain.manga.model.Manga
 import kotlin.time.Instant
@@ -68,8 +69,9 @@ class LocalFavoritesStorageTest {
         allCategories: List<Category>,
         mangaToCategories: Map<Long, List<Category>>,
         snapshot: List<FavoriteEntry>,
-        deleteFavoriteEntries: DeleteFavoriteEntries = mockk(),
-        insertFavoriteEntries: InsertFavoriteEntries = mockk(),
+        upsertFavoriteEntries: UpsertFavoriteEntries = mockk(),
+        deleteSpecificFavoriteEntries: DeleteSpecificFavoriteEntries = mockk(),
+        replaceFavoriteEntries: ReplaceFavoriteEntries = mockk(),
     ): LocalFavoritesStorage {
         val getFavorites = mockk<GetFavorites>()
         coEvery { getFavorites.await() } returns favorites
@@ -86,9 +88,10 @@ class LocalFavoritesStorageTest {
         return LocalFavoritesStorage(
             getFavorites = getFavorites,
             getCategories = getCategories,
-            deleteFavoriteEntries = deleteFavoriteEntries,
             getFavoriteEntries = getFavoriteEntries,
-            insertFavoriteEntries = insertFavoriteEntries,
+            upsertFavoriteEntries = upsertFavoriteEntries,
+            deleteSpecificFavoriteEntries = deleteSpecificFavoriteEntries,
+            replaceFavoriteEntries = replaceFavoriteEntries,
         )
     }
 
@@ -287,28 +290,100 @@ class LocalFavoritesStorageTest {
     // region snapshotEntries
 
     @Test
-    fun `snapshot deletes then inserts the parsed db entries`() = runTest {
-        val deleteFavoriteEntries = mockk<DeleteFavoriteEntries>(relaxed = true)
+    fun `snapshot replaces with the parsed db entries atomically`() = runTest {
         val inserted = slot<List<FavoriteEntry>>()
-        val insertFavoriteEntries = mockk<InsertFavoriteEntries>()
-        coEvery { insertFavoriteEntries.await(capture(inserted)) } returns Unit
+        val replaceFavoriteEntries = mockk<ReplaceFavoriteEntries>()
+        coEvery { replaceFavoriteEntries.await(capture(inserted)) } returns Unit
 
         val storage = buildStorage(
             favorites = listOf(manga(1, "/g/g1/t1")),
             allCategories = listOf(category(1, "a", 0)),
             mangaToCategories = mapOf(1L to listOf(category(1, "a", 0))),
             snapshot = emptyList(),
-            deleteFavoriteEntries = deleteFavoriteEntries,
-            insertFavoriteEntries = insertFavoriteEntries,
+            replaceFavoriteEntries = replaceFavoriteEntries,
         )
 
         storage.snapshotEntries()
 
-        coVerifyOrder {
-            deleteFavoriteEntries.await()
-            insertFavoriteEntries.await(any())
-        }
         inserted.captured shouldBe listOf(entry("g1", "t1", 0))
+    }
+
+    // endregion
+
+    // region checkpoint
+
+    @Test
+    fun `checkpointAdditions upserts the given entries`() = runTest {
+        val upserted = slot<List<FavoriteEntry>>()
+        val upsertFavoriteEntries = mockk<UpsertFavoriteEntries>()
+        coEvery { upsertFavoriteEntries.await(capture(upserted)) } returns Unit
+
+        val storage = buildStorage(
+            favorites = emptyList(),
+            allCategories = emptyList(),
+            mangaToCategories = emptyMap(),
+            snapshot = emptyList(),
+            upsertFavoriteEntries = upsertFavoriteEntries,
+        )
+
+        val entries = listOf(entry("g1", "t1", 0), entry("g2", "t2", 1))
+        storage.checkpointAdditions(entries)
+
+        upserted.captured shouldBe entries
+    }
+
+    @Test
+    fun `checkpointAdditions is a no-op when empty`() = runTest {
+        val upsertFavoriteEntries = mockk<UpsertFavoriteEntries>(relaxed = true)
+
+        val storage = buildStorage(
+            favorites = emptyList(),
+            allCategories = emptyList(),
+            mangaToCategories = emptyMap(),
+            snapshot = emptyList(),
+            upsertFavoriteEntries = upsertFavoriteEntries,
+        )
+
+        storage.checkpointAdditions(emptyList())
+
+        coVerify(exactly = 0) { upsertFavoriteEntries.await(any()) }
+    }
+
+    @Test
+    fun `checkpointRemovals deletes the given entries`() = runTest {
+        val deleted = slot<List<FavoriteEntry>>()
+        val deleteSpecificFavoriteEntries = mockk<DeleteSpecificFavoriteEntries>()
+        coEvery { deleteSpecificFavoriteEntries.await(capture(deleted)) } returns Unit
+
+        val storage = buildStorage(
+            favorites = emptyList(),
+            allCategories = emptyList(),
+            mangaToCategories = emptyMap(),
+            snapshot = emptyList(),
+            deleteSpecificFavoriteEntries = deleteSpecificFavoriteEntries,
+        )
+
+        val entries = listOf(entry("g1", "t1", 0))
+        storage.checkpointRemovals(entries)
+
+        deleted.captured shouldBe entries
+    }
+
+    @Test
+    fun `checkpointRemovals is a no-op when empty`() = runTest {
+        val deleteSpecificFavoriteEntries = mockk<DeleteSpecificFavoriteEntries>(relaxed = true)
+
+        val storage = buildStorage(
+            favorites = emptyList(),
+            allCategories = emptyList(),
+            mangaToCategories = emptyMap(),
+            snapshot = emptyList(),
+            deleteSpecificFavoriteEntries = deleteSpecificFavoriteEntries,
+        )
+
+        storage.checkpointRemovals(emptyList())
+
+        coVerify(exactly = 0) { deleteSpecificFavoriteEntries.await(any()) }
     }
 
     // endregion

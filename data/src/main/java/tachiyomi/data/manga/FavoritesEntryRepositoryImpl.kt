@@ -31,6 +31,44 @@ class FavoritesEntryRepositoryImpl(
         }
     }
 
+    override suspend fun upsertAll(favoriteEntries: List<FavoriteEntry>) {
+        database.transaction {
+            favoriteEntries.forEach {
+                database.eh_favoritesQueries.upsertEhFavorite(
+                    title = it.title,
+                    gid = it.gid,
+                    token = it.token,
+                    category = it.category.toLong(),
+                )
+            }
+        }
+    }
+
+    override suspend fun deleteMany(favoriteEntries: List<FavoriteEntry>) {
+        database.transaction {
+            favoriteEntries.forEach {
+                database.eh_favoritesQueries.deleteEhFavoriteWithAlternatives(
+                    gid = it.gid,
+                    token = it.token,
+                )
+            }
+        }
+    }
+
+    override suspend fun replaceAll(favoriteEntries: List<FavoriteEntry>) {
+        database.transaction {
+            database.eh_favoritesQueries.deleteAll()
+            favoriteEntries.forEach {
+                database.eh_favoritesQueries.insertEhFavorites(
+                    title = it.title,
+                    gid = it.gid,
+                    token = it.token,
+                    category = it.category.toLong(),
+                )
+            }
+        }
+    }
+
     override suspend fun selectAll(): List<FavoriteEntry> {
         return database.eh_favoritesQueries
             .selectAll(::mapFavoriteEntry)

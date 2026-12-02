@@ -473,6 +473,8 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="favorites_sync_syncing_category_names">Updating category names</string>
     <string name="favorites_sync_cleaning_up">Cleaning up</string>
     <string name="favorites_sync_complete">Sync complete!</string>
+    <string name="favorites_sync_cancelled">Sync cancelled</string>
+    <string name="favorites_sync_cancelled_message">The favorites sync was stopped. Progress is saved — start a new sync to continue where it left off.</string>
     <string name="favorites_sync_ignoring_exception">Ignoring exception!</string>
     <string name="favorites_sync_sync_error">Sync error!</string>
     <string name="favorites_sync_unknown_error">Unknown error: %1$s</string>
