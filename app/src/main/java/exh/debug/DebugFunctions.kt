@@ -32,6 +32,7 @@ import tachiyomi.domain.manga.interactor.GetFavorites
 import tachiyomi.domain.manga.interactor.GetFlatMetadataById
 import tachiyomi.domain.manga.interactor.GetSearchMetadata
 import tachiyomi.domain.manga.interactor.InsertFlatMetadata
+import tachiyomi.domain.manga.repository.FavoritesEntryRepository
 import tachiyomi.domain.search.repository.SavedSearchRepository
 import tachiyomi.domain.source.service.SourceManager
 import java.util.UUID
@@ -53,6 +54,7 @@ class DebugFunctions(
     private val getExhFavoriteMangaWithMetadata: GetExhFavoriteMangaWithMetadata,
     private val getSearchMetadata: GetSearchMetadata,
     private val getAllManga: GetAllManga,
+    private val favoritesEntryRepository: FavoritesEntryRepository,
 ) {
 
     fun forceUpgradeMigration(): Boolean {
@@ -149,6 +151,11 @@ class DebugFunctions(
         getAllManga.await().count {
             it.favorite && getSearchMetadata.await(it.id) == null
         }
+    }
+
+    fun healEhFavoritesAlternatives(): String {
+        val deleted = runBlocking { favoritesEntryRepository.healAlternatives() }
+        return "Deleted $deleted corrupted alternative rows"
     }
 
     fun clearSavedSearches() = runBlocking { savedSearchRepository.deleteAll() }

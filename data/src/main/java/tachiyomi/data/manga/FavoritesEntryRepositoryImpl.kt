@@ -98,6 +98,16 @@ class FavoritesEntryRepositoryImpl(
         }
     }
 
+    override suspend fun healAlternatives(): Int {
+        var deleted = 0L
+        database.transaction {
+            deleted += database.eh_favoritesQueries.deleteSelfReferencedAlternatives()
+            deleted += database.eh_favoritesQueries.deleteDuplicateAlternatives()
+            deleted += database.eh_favoritesQueries.deleteOrphanedAlternatives()
+        }
+        return deleted.toInt()
+    }
+
     private fun mapFavoriteEntry(
         gid: String,
         token: String,
