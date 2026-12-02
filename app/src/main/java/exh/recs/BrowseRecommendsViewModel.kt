@@ -120,8 +120,11 @@ class BrowseRecommendsViewModel(
     val recommendationState: StateFlow<RecommendationPagingSource?>
         field = MutableStateFlow(null)
 
+    @Volatile
+    private var pagingSourceFactory: (() -> RecommendationPagingSource)? = null
+
     override fun createSourcePagingSource(query: String, filters: FilterList): RecommendationPagingSource {
-        return recommendationState.value!!
+        return pagingSourceFactory!!()
     }
 
     override fun Flow<Manga>.combineMetadata(metadata: RaisedSearchMetadata?): Flow<Pair<Manga, RaisedSearchMetadata?>> {
@@ -133,21 +136,33 @@ class BrowseRecommendsViewModel(
         update { it.copy(filterable = false) }
 
         viewModelScope.launch(Dispatchers.IO) {
-            recommendationState.value = when (args) {
-                is BrowseRecommendsArgs.MergedSourceMangas -> StaticResultPagingSource(args.results, networkToLocalManga)
-                is BrowseRecommendsArgs.SingleSourceManga -> RecommendationPagingSource.createSources(
-                    getManga.await(args.mangaId)!!,
-                    sourceManager.getOrStub(args.sourceId),
-                    networkToLocalManga,
-                    getTracks,
-                    trackerManager,
-                    networkHelper.client,
-                    json,
-                    delegateSourcePreferences,
-                ).first {
-                    it::class.qualifiedName == args.recommendationSourceName
+            val factory: () -> RecommendationPagingSource = when (args) {
+                is BrowseRecommendsArgs.MergedSourceMangas -> {
+                    { StaticResultPagingSource(args.results, networkToLocalManga) }
+                }
+                is BrowseRecommendsArgs.SingleSourceManga -> {
+                    val manga = getManga.await(args.mangaId)!!
+                    val source = sourceManager.getOrStub(args.sourceId)
+
+                    val pagingSource = {
+                        RecommendationPagingSource.createSources(
+                            manga,
+                            source,
+                            networkToLocalManga,
+                            getTracks,
+                            trackerManager,
+                            networkHelper.client,
+                            json,
+                            delegateSourcePreferences,
+                        ).first {
+                            it::class.qualifiedName == args.recommendationSourceName
+                        }
+                    }
+                    pagingSource
                 }
             }
+            pagingSourceFactory = factory
+            recommendationState.value = factory()
         }
     }
 }
