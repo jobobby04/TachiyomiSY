@@ -4,6 +4,8 @@ import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.network.PUT
+import exh.util.dropEmpty
+import exh.util.trimAll
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -28,7 +30,7 @@ internal const val REDIRECT_MESSAGE =
 internal const val INVALID_HEADER_MESSAGE =
     "The sync API key or the device name has a character that cannot be sent. Enter the API key again."
 internal const val INVALID_EXTRA_HEADER_MESSAGE =
-    "An extra sync header is not a valid \"Name: value\" line. Check the extra headers in the sync settings."
+    "An extra sync header is not a valid \"Name: value\" pair. Check the extra headers in the sync settings."
 
 private val CAPABILITIES_CALL_TIMEOUT = 60.seconds
 private val EVENT_CALL_TIMEOUT = 10.seconds
@@ -79,7 +81,7 @@ internal class SyncYomiApi(
 
     private val apiKey = apiKey.trim()
 
-    private val extraHeaderLines = extraHeaders.lines().map(String::trim).filter(String::isNotEmpty)
+    private val extraHeaderPairs = extraHeaders.split(',').trimAll().dropEmpty()
 
     suspend fun supportsV2(): Boolean {
         val answer = http.send(
@@ -188,11 +190,11 @@ internal class SyncYomiApi(
         } catch (_: IllegalArgumentException) {
             throw SyncYomiException(INVALID_HEADER_MESSAGE)
         }
-        extraHeaderLines.forEach { line ->
-            val separator = line.indexOf(':')
+        extraHeaderPairs.forEach { pair ->
+            val separator = pair.indexOf(':')
             if (separator <= 0) throw SyncYomiException(INVALID_EXTRA_HEADER_MESSAGE)
-            val name = line.substring(0, separator).trim()
-            val value = line.substring(separator + 1).trim()
+            val name = pair.substring(0, separator).trim()
+            val value = pair.substring(separator + 1).trim()
             try {
                 headers.add(name, value)
             } catch (_: IllegalArgumentException) {

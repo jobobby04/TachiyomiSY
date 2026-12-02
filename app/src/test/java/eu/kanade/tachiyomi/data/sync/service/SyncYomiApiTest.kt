@@ -243,7 +243,7 @@ class SyncYomiApiTest {
         val server = FakeSyncServer(reply(200), reply(200, encoded(backup()), answerHeaders()))
         val api = api(
             server,
-            extraHeaders = "CF-Access-Client-Id: id.access\r\n\n  CF-Access-Client-Secret:  s3cr:et  \n",
+            extraHeaders = "CF-Access-Client-Id: id.access,,  CF-Access-Client-Secret:  s3cr:et  ,",
         )
 
         api.supportsV2()

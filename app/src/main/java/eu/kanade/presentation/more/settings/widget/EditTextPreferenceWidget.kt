@@ -33,8 +33,6 @@ fun EditTextPreferenceWidget(
     value: String,
     // SY -->
     widget: @Composable (() -> Unit)? = null,
-    singleLine: Boolean = true,
-    allowEmpty: Boolean = false,
     // SY <--
     onConfirm: suspend (String) -> Boolean,
 ) {
@@ -56,9 +54,6 @@ fun EditTextPreferenceWidget(
         var textFieldValue by rememberSaveable(stateSaver = TextFieldValue.Saver) {
             mutableStateOf(TextFieldValue(value))
         }
-        // SY -->
-        val isBlankRejected = !allowEmpty && textFieldValue.text.isBlank()
-        // SY <--
         AlertDialog(
             onDismissRequest = onDismissRequest,
             title = { Text(text = title) },
@@ -68,21 +63,15 @@ fun EditTextPreferenceWidget(
                     onValueChange = { textFieldValue = it },
                     trailingIcon = {
                         if (textFieldValue.text.isBlank()) {
-                            // SY -->
-                            if (!allowEmpty) {
-                                // SY <--
-                                Icon(imageVector = MaterialSymbols.RoundedFilled.Error, contentDescription = null)
-                                // SY -->
-                            }
-                            // SY <--
+                            Icon(imageVector = MaterialSymbols.RoundedFilled.Error, contentDescription = null)
                         } else {
                             IconButton(onClick = { textFieldValue = TextFieldValue("") }) {
                                 Icon(imageVector = MaterialSymbols.RoundedFilled.Cancel, contentDescription = null)
                             }
                         }
                     },
-                    isError = /* SY --> */ isBlankRejected /* SY <-- */,
-                    singleLine = /* SY --> */ singleLine /* SY <-- */,
+                    isError = textFieldValue.text.isBlank(),
+                    singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
             },
@@ -91,7 +80,7 @@ fun EditTextPreferenceWidget(
             ),
             confirmButton = {
                 TextButton(
-                    enabled = textFieldValue.text != value && /* SY --> */ !isBlankRejected /* SY <-- */,
+                    enabled = textFieldValue.text != value && textFieldValue.text.isNotBlank(),
                     onClick = {
                         scope.launch {
                             if (onConfirm(textFieldValue.text)) {
