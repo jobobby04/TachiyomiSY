@@ -34,16 +34,17 @@ data class PagePreviewInfo(
     val imageUrl: String,
     val cacheKey: String = imageUrl,
     @Transient
-    private val _progress: MutableStateFlow<Int> = MutableStateFlow(-1),
+    private val _progress: MutableStateFlow<Int>? = null,
 ) : ProgressListener {
-    // Stable signature for extensions; calls using the default arguments compile to a synthetic constructor
-    constructor(index: Int, imageUrl: String) : this(index, imageUrl, imageUrl)
+    // Stable signatures for extensions; calls using the default arguments compile to a synthetic constructor
+    constructor(index: Int, imageUrl: String) : this(index, imageUrl, imageUrl, null)
+    constructor(index: Int, imageUrl: String, cacheKey: String) : this(index, imageUrl, cacheKey, null)
 
     @Transient
-    val progress = _progress.asStateFlow()
+    val progress = _progress?.asStateFlow()
 
     override fun update(bytesRead: Long, contentLength: Long, done: Boolean) {
-        _progress.value = if (contentLength > 0) {
+        _progress?.value = if (contentLength > 0) {
             (100 * bytesRead / contentLength).toInt()
         } else {
             -1
