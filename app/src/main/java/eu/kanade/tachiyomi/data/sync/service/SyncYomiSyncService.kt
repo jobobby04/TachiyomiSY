@@ -6,6 +6,7 @@ import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.sync.SyncNotifier
 import eu.kanade.tachiyomi.data.sync.fullSyncDue
+import eu.kanade.tachiyomi.data.sync.recordUnappliedMergeAnswer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -151,8 +152,7 @@ class SyncYomiSyncService(
         val changed = answer.changed
         val fullRequested = answer.fullRequested
 
-        syncPreferences.syncCursor.set(cursor)
-        syncPreferences.fullSyncRequested.set(fullRequested)
+        syncPreferences.recordUnappliedMergeAnswer(cursor)
         // Only drop the uids we actually sent; a category deleted during the request stays pending.
         syncPreferences.forgetDeletedCategories(pendingDeleted)
         if (full) {
@@ -161,7 +161,7 @@ class SyncYomiSyncService(
         logcat(LogPriority.DEBUG) { "SyncYomi v2 merge done: cursor=$cursor changed=$changed fullRequested=$fullRequested" }
 
         reportSyncEvent(SyncEventStatus.SYNC_SUCCESS)
-        return SyncResult(remote, changed = changed, protocolV2 = true)
+        return SyncResult(remote, changed = changed, protocolV2 = true, fullRequested = fullRequested)
     }
 
     override suspend fun needsFullSync(): Boolean {
