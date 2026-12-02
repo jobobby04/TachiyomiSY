@@ -27,6 +27,8 @@ internal const val REDIRECT_MESSAGE =
     "The sync server address redirects elsewhere. Enter the final address of the server in the sync settings."
 internal const val INVALID_HEADER_MESSAGE =
     "The sync API key or the device name has a character that cannot be sent. Enter the API key again."
+internal const val INVALID_EXTRA_HEADER_MESSAGE =
+    "An extra sync header is not a valid \"Name: value\" line. Check the extra headers in the sync settings."
 
 private val CAPABILITIES_CALL_TIMEOUT = 60.seconds
 private val EVENT_CALL_TIMEOUT = 10.seconds
@@ -72,9 +74,12 @@ internal class SyncYomiApi(
     private val deviceName: String,
     private val protoBuf: ProtoBuf,
     private val json: Json,
+    extraHeaders: String = "",
 ) {
 
     private val apiKey = apiKey.trim()
+
+    private val extraHeaderLines = extraHeaders.lines().map(String::trim).filter(String::isNotEmpty)
 
     suspend fun supportsV2(): Boolean {
         val answer = http.send(
@@ -174,12 +179,26 @@ internal class SyncYomiApi(
         return answer
     }
 
-    private fun baseHeaders(): Headers.Builder = try {
-        Headers.Builder()
-            .add("X-API-Token", apiKey)
-            .add("X-Device-ID", deviceId)
-            .add("X-Device-Name", deviceName)
-    } catch (_: IllegalArgumentException) {
-        throw SyncYomiException(INVALID_HEADER_MESSAGE)
+    private fun baseHeaders(): Headers.Builder {
+        val headers = try {
+            Headers.Builder()
+                .add("X-API-Token", apiKey)
+                .add("X-Device-ID", deviceId)
+                .add("X-Device-Name", deviceName)
+        } catch (_: IllegalArgumentException) {
+            throw SyncYomiException(INVALID_HEADER_MESSAGE)
+        }
+        extraHeaderLines.forEach { line ->
+            val separator = line.indexOf(':')
+            if (separator <= 0) throw SyncYomiException(INVALID_EXTRA_HEADER_MESSAGE)
+            val name = line.substring(0, separator).trim()
+            val value = line.substring(separator + 1).trim()
+            try {
+                headers.add(name, value)
+            } catch (_: IllegalArgumentException) {
+                throw SyncYomiException(INVALID_EXTRA_HEADER_MESSAGE)
+            }
+        }
+        return headers
     }
 }

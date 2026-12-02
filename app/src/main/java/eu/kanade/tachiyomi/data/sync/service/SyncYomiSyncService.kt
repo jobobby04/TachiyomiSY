@@ -47,6 +47,7 @@ class SyncYomiSyncService(
             deviceName = Build.MODEL,
             protoBuf = protoBuf,
             json = json,
+            extraHeaders = syncPreferences.clientExtraHeaders.get(),
         )
     }
 

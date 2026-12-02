@@ -714,6 +714,23 @@ data object SettingsDataScreen : SearchableSettings {
                     },
                 )
             },
+            Preference.PreferenceItem.CustomPreference(
+                title = stringResource(SYMR.strings.pref_sync_extra_headers),
+            ) {
+                val values by syncPreferences.clientExtraHeaders.collectAsState()
+                EditTextPreferenceWidget(
+                    title = stringResource(SYMR.strings.pref_sync_extra_headers),
+                    subtitle = stringResource(SYMR.strings.pref_sync_extra_headers_summ),
+                    icon = null,
+                    value = values,
+                    singleLine = false,
+                    allowEmpty = true,
+                    onConfirm = {
+                        syncPreferences.clientExtraHeaders.set(it.trim())
+                        true
+                    },
+                )
+            },
         )
     }
 
