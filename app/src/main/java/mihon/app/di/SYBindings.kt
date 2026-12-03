@@ -14,11 +14,9 @@ import tachiyomi.data.Database
 import tachiyomi.data.manga.FavoritesEntryRepositoryImpl
 import tachiyomi.data.manga.MangaMergeRepositoryImpl
 import tachiyomi.data.source.FeedSavedSearchRepositoryImpl
-import tachiyomi.data.source.SavedSearchRepositoryImpl
 import tachiyomi.domain.manga.repository.FavoritesEntryRepository
 import tachiyomi.domain.manga.repository.MangaMergeRepository
 import tachiyomi.domain.source.repository.FeedSavedSearchRepository
-import tachiyomi.domain.source.repository.SavedSearchRepository
 import tachiyomi.source.local.LocalSourceAllowHiddenFiles
 import xyz.nulldev.ts.api.http.serializer.FilterSerializer
 
@@ -52,11 +50,6 @@ object SYBindings {
     @SingleIn(AppScope::class)
     fun providesFavoritesEntryRepository(database: Database): FavoritesEntryRepository =
         FavoritesEntryRepositoryImpl(database)
-
-    @Provides
-    @SingleIn(AppScope::class)
-    fun providesSavedSearchRepository(database: Database): SavedSearchRepository =
-        SavedSearchRepositoryImpl(database)
 
     @Provides
     @SingleIn(AppScope::class)

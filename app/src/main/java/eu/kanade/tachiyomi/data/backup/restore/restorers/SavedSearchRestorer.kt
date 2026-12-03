@@ -3,8 +3,8 @@ package eu.kanade.tachiyomi.data.backup.restore.restorers
 import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.data.backup.models.BackupSavedSearch
 import exh.util.nullIfBlank
-import tachiyomi.domain.search.model.SavedSearch
-import tachiyomi.domain.search.repository.SavedSearchRepository
+import tachiyomi.domain.source.model.SavedSearch
+import tachiyomi.domain.source.repository.SavedSearchRepository
 
 /**
  * SY-specific file
@@ -23,6 +23,7 @@ class SavedSearchRestorer(
                 currentSavedSearches.none { it.source == backupSavedSearch.source && it.name == backupSavedSearch.name }
             }.map {
                 SavedSearch(
+                    id = 0,
                     source = it.source,
                     name = it.name,
                     query = it.query.nullIfBlank(),

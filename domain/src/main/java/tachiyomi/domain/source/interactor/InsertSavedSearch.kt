@@ -15,9 +15,9 @@ class InsertSavedSearch(
     private val savedSearchRepository: SavedSearchRepository,
 ) {
 
-    suspend fun await(savedSearch: SavedSearch): Long? {
+    suspend fun await(source: Long, name: String, query: String?, filtersJson: String?): Long? {
         return try {
-            savedSearchRepository.insert(savedSearch)
+            savedSearchRepository.insert(source, name, query, filtersJson)
         } catch (e: Exception) {
             logcat(LogPriority.ERROR) { e.asLog() }
             null

@@ -35,7 +35,7 @@ import tachiyomi.domain.manga.interactor.GetFavorites
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.repository.FavoritesEntryRepository
 import tachiyomi.domain.manga.repository.MangaRepository
-import tachiyomi.domain.search.repository.SavedSearchRepository
+import tachiyomi.domain.source.repository.SavedSearchRepository
 import tachiyomi.domain.source.service.SourceManager
 import java.util.UUID
 

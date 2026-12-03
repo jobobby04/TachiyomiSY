@@ -64,6 +64,12 @@ WHERE source = :source
 AND name = :name
 LIMIT 1;
 
+selectIdsBySource:
+SELECT _id
+FROM saved_search
+WHERE source = :sourceId
+ORDER BY search_order;
+
 updateOrder:
 UPDATE saved_search
 SET search_order = :order

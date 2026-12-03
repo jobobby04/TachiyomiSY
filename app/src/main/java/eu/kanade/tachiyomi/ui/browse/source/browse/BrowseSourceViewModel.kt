@@ -77,7 +77,6 @@ import tachiyomi.domain.source.interactor.DeleteSavedSearchById
 import tachiyomi.domain.source.interactor.GetRemoteManga
 import tachiyomi.domain.source.interactor.InsertSavedSearch
 import tachiyomi.domain.source.model.EXHSavedSearch
-import tachiyomi.domain.source.model.SavedSearch
 import tachiyomi.domain.source.repository.SourcePagingSource
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.sy.SYMR
@@ -538,15 +537,12 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
             }?.trim()
             val filterList = state.value.filters.ifEmpty { source!!.getFilterList() }
             insertSavedSearch.await(
-                SavedSearch(
-                    id = -1,
-                    source = source!!.id,
-                    name = name.trim(),
-                    query = query,
-                    filtersJson = runCatching {
-                        filterSerializer.serialize(filterList).ifEmpty { null }?.let { Json.encodeToString(it) }
-                    }.getOrNull(),
-                ),
+                source = source!!.id,
+                name = name.trim(),
+                query = query,
+                filtersJson = runCatching {
+                    filterSerializer.serialize(filterList).ifEmpty { null }?.let { Json.encodeToString(it) }
+                }.getOrNull(),
             )
         }
     }
