@@ -77,7 +77,6 @@ open class SourceFeedViewModel(
     private val sourceManager: SourceManager,
     private val getManga: GetManga,
     private val networkToLocalManga: NetworkToLocalManga,
-    private val updateManga: UpdateManga,
     private val getFeedSavedSearchBySourceId: GetFeedSavedSearchBySourceId,
     private val getSavedSearchBySourceIdFeed: GetSavedSearchBySourceIdFeed,
     private val countFeedSavedSearchBySourceId: CountFeedSavedSearchBySourceId,
@@ -313,13 +312,17 @@ open class SourceFeedViewModel(
         mutableState.update { it.copy(dialog = Dialog.RenameSavedSearch(search.id, search.name)) }
     }
 
-    fun onSavedSearchUpdate(search: EXHSavedSearch, onToast: (StringResource) -> Unit) {
+    fun onSavedSearchUpdate(search: EXHSavedSearch) {
+        mutableState.update { it.copy(dialog = Dialog.UpdateSavedSearch(search.name)) }
+    }
+
+    fun updateSearch(name: String, onToast: (StringResource) -> Unit) {
         appScope.launch {
             val query = mutableState.value.searchQuery?.takeIf { it.isNotBlank() }?.trim()
             val filterList = mutableState.value.filters
             val filtersJson = try {
                 SavedSearchFilters.serialize(filterList)
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 withContext(Dispatchers.Main) {
                     onToast(SYMR.strings.save_search_invalid)
                 }
@@ -327,7 +330,7 @@ open class SourceFeedViewModel(
             }
             upsertSavedSearch.await(
                 source = sourceId,
-                name = search.name,
+                name = name,
                 query = query,
                 filtersJson = filtersJson,
             )
@@ -343,7 +346,7 @@ open class SourceFeedViewModel(
             val search = getSavedSearchById.awaitOrNull(id) ?: return@launch
             try {
                 updateSavedSearch.await(id, name, search.query, search.filtersJson)
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 withContext(Dispatchers.Main) {
                     onToast(SYMR.strings.save_search_invalid_name)
                 }
@@ -401,6 +404,7 @@ open class SourceFeedViewModel(
         data class DeleteFeed(val feed: FeedSavedSearch) : Dialog()
         data class AddFeed(val feedId: Long, val name: String) : Dialog()
         data class RenameSavedSearch(val id: Long, val name: String) : Dialog()
+        data class UpdateSavedSearch(val name: String) : Dialog()
         data class DeleteSavedSearch(val id: Long, val name: String) : Dialog()
     }
 

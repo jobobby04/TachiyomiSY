@@ -481,6 +481,7 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
         data class DeleteSavedSearch(val idToDelete: Long, val name: String) : Dialog
         data class CreateSavedSearch(val currentSavedSearches: List<String>) : Dialog
         data class RenameSavedSearch(val id: Long, val name: String) : Dialog
+        data class UpdateSavedSearch(val name: String) : Dialog
         data class AddFeed(val feedId: Long, val name: String) : Dialog
         // SY <--
     }
@@ -543,7 +544,11 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
         state.update { it.copy(dialog = Dialog.RenameSavedSearch(search.id, search.name)) }
     }
 
-    fun onSavedSearchUpdate(search: EXHSavedSearch, onToast: (StringResource) -> Unit) {
+    fun onSavedSearchUpdate(search: EXHSavedSearch) {
+        state.update { it.copy(dialog = Dialog.UpdateSavedSearch(search.name)) }
+    }
+
+    fun updateSearch(name: String, onToast: (StringResource) -> Unit) {
         appScope.launch {
             val query = state.value.toolbarQuery?.takeUnless {
                 it.isBlank() || it == GetRemoteManga.QUERY_POPULAR || it == GetRemoteManga.QUERY_LATEST
@@ -551,7 +556,7 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
             val filterList = state.value.filters.ifEmpty { source!!.getFilterList() }
             val filtersJson = try {
                 SavedSearchFilters.serialize(filterList)
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 withContext(Dispatchers.Main) {
                     onToast(SYMR.strings.save_search_invalid)
                 }
@@ -559,7 +564,7 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
             }
             upsertSavedSearch.await(
                 source = source!!.id,
-                name = search.name,
+                name = name,
                 query = query,
                 filtersJson = filtersJson,
             )
@@ -575,7 +580,7 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
             val search = getSavedSearchById.awaitOrNull(id) ?: return@launch
             try {
                 updateSavedSearch.await(id, name, search.query, search.filtersJson)
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 withContext(Dispatchers.Main) {
                     onToast(SYMR.strings.save_search_invalid_name)
                 }
@@ -631,7 +636,7 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
             val filterList = state.value.filters.ifEmpty { source!!.getFilterList() }
             val filtersJson = try {
                 SavedSearchFilters.serialize(filterList)
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 withContext(Dispatchers.Main) {
                     onToast(SYMR.strings.save_search_invalid)
                 }

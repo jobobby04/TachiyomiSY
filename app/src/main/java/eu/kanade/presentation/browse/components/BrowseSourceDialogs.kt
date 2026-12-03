@@ -86,6 +86,37 @@ fun SavedSearchDeleteDialog(
 }
 
 @Composable
+fun SavedSearchUpdateDialog(
+    onDismissRequest: () -> Unit,
+    updateSavedSearch: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = {
+            TextButton(onClick = onDismissRequest) {
+                Text(text = stringResource(MR.strings.action_cancel))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = {
+                    updateSavedSearch()
+                    onDismissRequest()
+                },
+            ) {
+                Text(text = stringResource(MR.strings.action_ok))
+            }
+        },
+        title = {
+            Text(text = stringResource(SYMR.strings.save_search_update))
+        },
+        text = {
+            Text(text = stringResource(SYMR.strings.save_search_update_message))
+        },
+    )
+}
+
+@Composable
 fun SavedSearchCreateDialog(
     onDismissRequest: () -> Unit,
     currentSavedSearches: List<String>,

@@ -50,7 +50,6 @@ touches, edge cases included. Report what you ran, what you saw and what you cou
 - One concern per commit; each compiles on its own.
 - Imperative title in the style of the history, e.g. `Restore the window size on launch`, at most 72 characters.
   Body only for context the title can't carry.
-- A change users notice gets a `CHANGELOG.md` entry in plain words, without technical terms.
 - When a change builds on someone else's work, name it in the body and add `Co-authored-by` for the authors whose
   code or ideas it takes. Add closing keywords for the issues and pull requests it settles.
 

@@ -27,6 +27,7 @@ import eu.kanade.presentation.components.SuggestionChip
 import eu.kanade.presentation.components.SuggestionChipDefaults
 import sh.calvin.reorderable.ReorderableRow
 import tachiyomi.domain.source.model.EXHSavedSearch
+import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
 import tachiyomi.presentation.core.components.SettingsItemsPaddings
 import tachiyomi.presentation.core.i18n.stringResource
@@ -100,7 +101,7 @@ fun SavedSearchItem(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         },
-                        modifier = Modifier.longPressDraggableHandle(),
+                        modifier = Modifier.draggableHandle(),
                         colors = SuggestionChipDefaults.suggestionChipColors(
                             containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
                             labelColor = MaterialTheme.colorScheme.onSurface,
@@ -163,7 +164,7 @@ fun SavedSearchItem(
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text(stringResource(SYMR.strings.save_search_delete)) },
+                            text = { Text(stringResource(MR.strings.action_delete)) },
                             onClick = {
                                 menuSearch = null
                                 onDelete(search)

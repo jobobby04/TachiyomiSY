@@ -398,8 +398,9 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="save_search_delete_message">Are you sure you wish to delete your saved search query: \'%1$s\'?</string>
     <string name="save_search_invalid">Saved search invalid, filters have changed</string>
     <string name="save_search_invalid_name">Invalid saved search name</string>
-    <string name="save_search_rename">Rename saved search</string>
-    <string name="save_search_update">Update with current filters</string>
+    <string name="save_search_rename">Rename</string>
+    <string name="save_search_update">Update filters</string>
+    <string name="save_search_update_message">This will update the saved search\'s query and filters.</string>
     <string name="save_search_add_to_feed">Add to feed</string>
     <string name="save_search_reorder">Reorder</string>
     <string name="save_search_reorder_done">Done</string>

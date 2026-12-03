@@ -11,6 +11,7 @@ import eu.kanade.presentation.browse.SourceFeedOrderScreen
 import eu.kanade.presentation.browse.SourceFeedScreen
 import eu.kanade.presentation.browse.components.SavedSearchDeleteDialog
 import eu.kanade.presentation.browse.components.SavedSearchRenameDialog
+import eu.kanade.presentation.browse.components.SavedSearchUpdateDialog
 import eu.kanade.presentation.browse.components.SourceFeedAddDialog
 import eu.kanade.presentation.browse.components.SourceFeedDeleteDialog
 import eu.kanade.tachiyomi.source.Source
@@ -112,6 +113,16 @@ fun SourceFeedScreen(sourceId: Long) {
                 },
             )
         }
+        is SourceFeedViewModel.Dialog.UpdateSavedSearch -> {
+            SavedSearchUpdateDialog(
+                onDismissRequest = onDismissRequest,
+                updateSavedSearch = {
+                    viewModel.updateSearch(dialog.name) {
+                        context.toast(it)
+                    }
+                },
+            )
+        }
         is SourceFeedViewModel.Dialog.DeleteSavedSearch -> {
             SavedSearchDeleteDialog(
                 onDismissRequest = onDismissRequest,
@@ -157,11 +168,7 @@ fun SourceFeedScreen(sourceId: Long) {
                     )
                 },
                 onSavedSearchRename = viewModel::onSavedSearchRename,
-                onSavedSearchUpdate = { search ->
-                    viewModel.onSavedSearchUpdate(search) {
-                        context.toast(it)
-                    }
-                },
+                onSavedSearchUpdate = viewModel::onSavedSearchUpdate,
                 onSavedSearchAddToFeed = { search ->
                     viewModel.onSavedSearchAddToFeed(search) {
                         context.toast(it)

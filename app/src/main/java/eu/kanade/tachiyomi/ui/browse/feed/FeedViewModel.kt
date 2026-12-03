@@ -70,7 +70,6 @@ open class FeedViewModel(
     val sourcePreferences: SourcePreferences,
     private val getManga: GetManga,
     private val networkToLocalManga: NetworkToLocalManga,
-    private val updateManga: UpdateManga,
     private val getFeedSavedSearchGlobal: GetFeedSavedSearchGlobal,
     private val getSavedSearchGlobalFeed: GetSavedSearchGlobalFeed,
     private val countFeedSavedSearchGlobal: CountFeedSavedSearchGlobal,
