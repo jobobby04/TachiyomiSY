@@ -23,6 +23,7 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.manga.interactor.UpdateManga
+import eu.kanade.domain.source.SavedSearchFilters
 import eu.kanade.domain.source.interactor.GetExhSavedSearch
 import eu.kanade.domain.source.interactor.GetIncognitoState
 import eu.kanade.domain.source.service.SourcePreferences
@@ -530,19 +531,26 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
 
     fun saveSearch(
         name: String,
+        onToast: (StringResource) -> Unit,
     ) {
         appScope.launch {
             val query = state.value.toolbarQuery?.takeUnless {
                 it.isBlank() || it == GetRemoteManga.QUERY_POPULAR || it == GetRemoteManga.QUERY_LATEST
             }?.trim()
             val filterList = state.value.filters.ifEmpty { source!!.getFilterList() }
+            val filtersJson = try {
+                SavedSearchFilters.serialize(filterList)
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    onToast(SYMR.strings.save_search_invalid)
+                }
+                return@launch
+            }
             insertSavedSearch.await(
                 source = source!!.id,
                 name = name.trim(),
                 query = query,
-                filtersJson = runCatching {
-                    filterSerializer.serialize(filterList).ifEmpty { null }?.let { Json.encodeToString(it) }
-                }.getOrNull(),
+                filtersJson = filtersJson,
             )
         }
     }

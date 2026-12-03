@@ -16,6 +16,7 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.manga.interactor.UpdateManga
+import eu.kanade.domain.source.SavedSearchFilters
 import eu.kanade.domain.source.interactor.GetExhSavedSearch
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.browse.SourceFeedUI
@@ -40,7 +41,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import mihon.core.metro.AppCoroutineScope
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.core.common.util.lang.SubscriberGate
@@ -57,7 +57,6 @@ import tachiyomi.domain.source.model.FeedSavedSearch
 import tachiyomi.domain.source.model.SavedSearch
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.sy.SYMR
-import xyz.nulldev.ts.api.http.serializer.FilterSerializer
 import java.util.concurrent.Executors
 import kotlin.time.Duration.Companion.seconds
 import androidx.compose.runtime.State as ComposeState
@@ -202,7 +201,8 @@ open class SourceFeedViewModel(
                                 is SourceFeedUI.SourceSavedSearch -> source.getSearchManga(
                                     page = 1,
                                     query = sourceFeed.savedSearch.query.orEmpty(),
-                                    filters = getFilterList(sourceFeed.savedSearch, source),
+                                    filters = SavedSearchFilters.deserialize(sourceFeed.savedSearch) { source.getFilterList() }
+                                        ?: FilterList(),
                                 )
                             }
                         }.mangas
@@ -224,20 +224,6 @@ open class SourceFeedViewModel(
                 }
             }.awaitAll()
         }
-    }
-
-    private val filterSerializer = FilterSerializer()
-
-    private fun getFilterList(savedSearch: SavedSearch, source: Source): FilterList {
-        val filters = savedSearch.filtersJson ?: return FilterList()
-        return runCatching {
-            val originalFilters = source.getFilterList()
-            filterSerializer.deserialize(
-                filters = originalFilters,
-                json = Json.decodeFromString(filters),
-            )
-            originalFilters
-        }.getOrElse { FilterList() }
     }
 
     @Composable
@@ -267,7 +253,7 @@ open class SourceFeedViewModel(
             } else {
                 onBrowseClick(
                     mutableState.value.searchQuery?.nullIfBlank(),
-                    Json.encodeToString(filterSerializer.serialize(mutableState.value.filters)),
+                    SavedSearchFilters.serialize(mutableState.value.filters),
                 )
             }
         }

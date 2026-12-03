@@ -354,7 +354,9 @@ fun BrowseSourceScreen(
         is BrowseSourceViewModel.Dialog.CreateSavedSearch -> SavedSearchCreateDialog(
             onDismissRequest = onDismissRequest,
             currentSavedSearches = dialog.currentSavedSearches,
-            saveSearch = viewModel::saveSearch,
+            saveSearch = { name ->
+                viewModel.saveSearch(name) { context.toast(it) }
+            },
         )
         is BrowseSourceViewModel.Dialog.DeleteSavedSearch -> SavedSearchDeleteDialog(
             onDismissRequest = onDismissRequest,
