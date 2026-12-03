@@ -213,7 +213,9 @@ class BackupRestorer(
     ) = launch {
         ensureActive()
         savedSearchRestorer.restoreSavedSearches(backupSavedSearches)
-        feedRestorer.restoreFeeds(backupFeeds)
+        feedRestorer.restoreFeeds(backupFeeds).forEach {
+            errors.add(Date() to "Skipped feed: ${it.source} ${if (it.global) "global" else "source"} ${it.savedSearchName} (saved search not found)")
+        }
 
         val progress = restoreProgress.incrementAndFetch()
         notifier.showRestoreProgress(

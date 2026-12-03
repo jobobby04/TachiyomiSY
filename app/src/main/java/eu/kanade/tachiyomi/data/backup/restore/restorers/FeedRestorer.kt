@@ -14,10 +14,12 @@ class FeedRestorer(
     private val feedSavedSearchRepository: FeedSavedSearchRepository,
     private val savedSearchRepository: SavedSearchRepository,
 ) {
-    suspend fun restoreFeeds(backupFeeds: List<BackupFeed>) {
-        if (backupFeeds.isEmpty()) return
+    // Returns the feeds that were skipped because their saved search could not be resolved
+    suspend fun restoreFeeds(backupFeeds: List<BackupFeed>): List<BackupFeed> {
+        if (backupFeeds.isEmpty()) return emptyList()
 
         val currentFeeds = feedSavedSearchRepository.getAllFeedWithSavedSearchName()
+        val skipped = mutableListOf<BackupFeed>()
 
         backupFeeds
             .filter { backupFeed ->
@@ -27,11 +29,15 @@ class FeedRestorer(
                         backupFeed.savedSearchName == it.savedSearchName
                 }
             }.forEach { backupFeed ->
-                val savedSearchId = backupFeed.savedSearchName?.let {
+                val savedSearchId = backupFeed.savedSearchName?.let { name ->
                     savedSearchRepository.findId(
                         source = backupFeed.source,
-                        name = backupFeed.savedSearchName,
-                    ) ?: return@forEach
+                        name = name,
+                    )
+                }
+                if (backupFeed.savedSearchName != null && savedSearchId == null) {
+                    skipped += backupFeed
+                    return@forEach
                 }
 
                 feedSavedSearchRepository.insert(
@@ -44,5 +50,7 @@ class FeedRestorer(
                     ),
                 )
             }
+
+        return skipped
     }
 }

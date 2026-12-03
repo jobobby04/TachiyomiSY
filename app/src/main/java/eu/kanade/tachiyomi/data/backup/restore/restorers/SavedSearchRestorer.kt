@@ -16,12 +16,8 @@ class SavedSearchRestorer(
     suspend fun restoreSavedSearches(backupSavedSearches: List<BackupSavedSearch>) {
         if (backupSavedSearches.isEmpty()) return
 
-        val currentSavedSearches = savedSearchRepository.getAll()
-
-        savedSearchRepository.insertAll(
-            backupSavedSearches.filter { backupSavedSearch ->
-                currentSavedSearches.none { it.source == backupSavedSearch.source && it.name == backupSavedSearch.name }
-            }.map {
+        savedSearchRepository.upsertAll(
+            backupSavedSearches.map {
                 SavedSearch(
                     id = 0,
                     source = it.source,
