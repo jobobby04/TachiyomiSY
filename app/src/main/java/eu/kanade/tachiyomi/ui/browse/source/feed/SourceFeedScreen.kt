@@ -168,6 +168,7 @@ fun SourceFeedScreen(sourceId: Long) {
                     }
                 },
                 onSavedSearchDelete = viewModel::onSavedSearchDelete,
+                onSavedSearchReorder = viewModel::onSavedSearchReorder,
                 openMangaDexRandom = if (state.sourceIsMangaDex) {
                     {
                         viewModel.onMangaDexRandom {

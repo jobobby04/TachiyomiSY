@@ -51,6 +51,7 @@ fun SourceFilterDialog(
     onSavedSearchUpdate: (EXHSavedSearch) -> Unit,
     onSavedSearchAddToFeed: (EXHSavedSearch) -> Unit,
     onSavedSearchDelete: (EXHSavedSearch) -> Unit,
+    onSavedSearchReorder: (List<Long>) -> Unit,
     openMangaDexRandom: (() -> Unit)?,
     openMangaDexFollows: (() -> Unit)?,
     // SY <--
@@ -113,6 +114,7 @@ fun SourceFilterDialog(
                     onUpdate = onSavedSearchUpdate,
                     onAddToFeed = onSavedSearchAddToFeed,
                     onDelete = onSavedSearchDelete,
+                    onReorder = onSavedSearchReorder,
                 )
             }
             // SY <--

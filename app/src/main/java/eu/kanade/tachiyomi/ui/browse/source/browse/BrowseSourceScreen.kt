@@ -300,6 +300,7 @@ fun BrowseSourceScreen(
                     }
                 },
                 onSavedSearchDelete = viewModel::onSavedSearchDelete,
+                onSavedSearchReorder = viewModel::onSavedSearchReorder,
                 openMangaDexRandom = if (viewModel.sourceIsMangaDex) {
                     {
                         viewModel.onMangaDexRandom {

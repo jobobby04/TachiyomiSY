@@ -80,6 +80,7 @@ import tachiyomi.domain.source.interactor.GetRemoteManga
 import tachiyomi.domain.source.interactor.GetSavedSearchById
 import tachiyomi.domain.source.interactor.InsertFeedSavedSearch
 import tachiyomi.domain.source.interactor.InsertSavedSearch
+import tachiyomi.domain.source.interactor.ReorderSavedSearch
 import tachiyomi.domain.source.interactor.UpdateSavedSearch
 import tachiyomi.domain.source.interactor.UpsertSavedSearch
 import tachiyomi.domain.source.model.EXHSavedSearch
@@ -123,6 +124,7 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
     private val upsertSavedSearch: UpsertSavedSearch,
     private val countFeedSavedSearchBySourceId: CountFeedSavedSearchBySourceId,
     private val insertFeedSavedSearch: InsertFeedSavedSearch,
+    private val reorderSavedSearch: ReorderSavedSearch,
     private val getExhSavedSearch: GetExhSavedSearch,
     // SY <--
     @AppCoroutineScope private val appScope: CoroutineScope,
@@ -162,7 +164,6 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
         .filterNotNull()
         .distinctUntilChanged()
         .flatMapLatest { source -> getExhSavedSearch.subscribe(source.id, source::getFilterList) }
-        .map { it.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, EXHSavedSearch::name)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), emptyList())
     // SY <--
 
@@ -648,6 +649,12 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
     fun deleteSearch(savedSearchId: Long) {
         appScope.launch {
             deleteSavedSearchById.await(savedSearchId)
+        }
+    }
+
+    fun onSavedSearchReorder(orderedIds: List<Long>) {
+        appScope.launch {
+            reorderSavedSearch.changeOrder(sourceId, orderedIds)
         }
     }
 

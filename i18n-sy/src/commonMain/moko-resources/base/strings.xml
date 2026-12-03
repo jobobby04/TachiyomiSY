@@ -400,6 +400,8 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="save_search_rename">Rename saved search</string>
     <string name="save_search_update">Update with current filters</string>
     <string name="save_search_add_to_feed">Add to feed</string>
+    <string name="save_search_reorder">Reorder</string>
+    <string name="save_search_reorder_done">Done</string>
 
     <!-- Source Categories -->
     <string name="no_source_categories">No source categories available</string>
