@@ -174,6 +174,9 @@ data class PagePreviewRoute(val mangaId: Long) : NavKey
 data object BatchAddRoute : NavKey
 
 @Serializable
+data object SavedSearchesRoute : NavKey
+
+@Serializable
 data object SettingsDebugRoute : NavKey
 
 @Serializable
