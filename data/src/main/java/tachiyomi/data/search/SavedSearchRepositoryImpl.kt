@@ -21,7 +21,7 @@ class SavedSearchRepositoryImpl(
 
     override suspend fun getAll(): List<SavedSearch> {
         return database.saved_searchQueries
-            .selectAll { _, source, name, query, filtersJson ->
+            .selectAll { _, source, name, query, filtersJson, _ ->
                 SavedSearch(
                     source = source,
                     name = name,

@@ -34,12 +34,14 @@ ORDER BY feed_order;
 
 insertReturningId:
 INSERT INTO feed_saved_search(source, saved_search, global, feed_order)
-VALUES (:source, :savedSearch, :global, (SELECT COALESCE(MAX(feed_order), 0) + 1 FROM feed_saved_search))
+VALUES (:source, :savedSearch, :global,
+    (SELECT COALESCE(MAX(feed_order), 0) + 1 FROM feed_saved_search WHERE global = :global AND source = :source))
 RETURNING _id;
 
 insert:
 INSERT INTO feed_saved_search(source, saved_search, global, feed_order)
-VALUES (:source, :savedSearch, :global, (SELECT COALESCE(MAX(feed_order), 0) + 1 FROM feed_saved_search));
+VALUES (:source, :savedSearch, :global,
+    (SELECT COALESCE(MAX(feed_order), 0) + 1 FROM feed_saved_search WHERE global = :global AND source = :source));
 
 deleteById:
 DELETE FROM feed_saved_search
@@ -49,7 +51,7 @@ deleteAll:
 DELETE FROM feed_saved_search;
 
 selectGlobalFeedSavedSearch:
-SELECT S._id, S.source, S.name, S.query, S.filters_json
+SELECT S._id, S.source, S.name, S.query, S.filters_json, S.search_order
 FROM feed_saved_search F
 JOIN saved_search S
 ON S._id = F.saved_search
@@ -57,7 +59,7 @@ WHERE F.global = 1
 ORDER BY F.feed_order;
 
 selectSourceFeedSavedSearch:
-SELECT S._id, S.source, S.name, S.query, S.filters_json
+SELECT S._id, S.source, S.name, S.query, S.filters_json, S.search_order
 FROM feed_saved_search F
 JOIN saved_search S
 ON S._id = F.saved_search
