@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import logcat.LogPriority
 import mihon.core.navigation.SmartSearchConfig
 import tachiyomi.core.common.util.system.logcat
@@ -165,7 +166,9 @@ class SourcesViewModel(
     }
 
     fun setSourceCategories(source: Source, categories: List<String>) {
-        setSourceCategories.await(source, categories)
+        viewModelScope.launch(Dispatchers.IO) {
+            setSourceCategories.await(source, categories)
+        }
     }
 
     fun showSourceCategoriesDialog(source: Source) {

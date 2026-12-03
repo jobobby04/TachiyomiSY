@@ -1,23 +1,25 @@
 package eu.kanade.domain.source.interactor
 
 import dev.zacsweers.metro.Inject
-import eu.kanade.domain.source.service.SourcePreferences
-import tachiyomi.core.common.preference.plusAssign
+import kotlinx.coroutines.flow.first
+import tachiyomi.domain.source.repository.SourceCategoryRepository
 
 /**
  * SY-specific file
  */
 @Inject
-class CreateSourceCategory(private val preferences: SourcePreferences) {
+class CreateSourceCategory(
+    private val repository: SourceCategoryRepository,
+) {
 
-    fun await(category: String): Result {
-        if (category.contains("|")) {
-            return Result.InvalidName
-        }
+    suspend fun await(category: String): Result {
+        val name = category.trim()
+        if (name.isEmpty()) return Result.InvalidName
+        val exists = repository.getCategoriesAsFlow().first()
+            .any { it.name.equals(name, ignoreCase = true) }
+        if (exists) return Result.InvalidName
 
-        // Create category.
-        preferences.sourcesTabCategories += category
-
+        repository.insert(name)
         return Result.Success
     }
 
