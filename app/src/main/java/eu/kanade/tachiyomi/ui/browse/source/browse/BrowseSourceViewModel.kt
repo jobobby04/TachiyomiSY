@@ -74,10 +74,16 @@ import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.MangaWithChapterCount
+import tachiyomi.domain.source.interactor.CountFeedSavedSearchBySourceId
 import tachiyomi.domain.source.interactor.DeleteSavedSearchById
 import tachiyomi.domain.source.interactor.GetRemoteManga
+import tachiyomi.domain.source.interactor.GetSavedSearchById
+import tachiyomi.domain.source.interactor.InsertFeedSavedSearch
 import tachiyomi.domain.source.interactor.InsertSavedSearch
+import tachiyomi.domain.source.interactor.UpdateSavedSearch
+import tachiyomi.domain.source.interactor.UpsertSavedSearch
 import tachiyomi.domain.source.model.EXHSavedSearch
+import tachiyomi.domain.source.model.FeedSavedSearch
 import tachiyomi.domain.source.repository.SourcePagingSource
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.sy.SYMR
@@ -112,6 +118,11 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
     private val uiPreferences: UiPreferences,
     private val deleteSavedSearchById: DeleteSavedSearchById,
     private val insertSavedSearch: InsertSavedSearch,
+    private val getSavedSearchById: GetSavedSearchById,
+    private val updateSavedSearch: UpdateSavedSearch,
+    private val upsertSavedSearch: UpsertSavedSearch,
+    private val countFeedSavedSearchBySourceId: CountFeedSavedSearchBySourceId,
+    private val insertFeedSavedSearch: InsertFeedSavedSearch,
     private val getExhSavedSearch: GetExhSavedSearch,
     // SY <--
     @AppCoroutineScope private val appScope: CoroutineScope,
@@ -468,6 +479,8 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
         // SY -->
         data class DeleteSavedSearch(val idToDelete: Long, val name: String) : Dialog
         data class CreateSavedSearch(val currentSavedSearches: List<String>) : Dialog
+        data class RenameSavedSearch(val id: Long, val name: String) : Dialog
+        data class AddFeed(val feedId: Long, val name: String) : Dialog
         // SY <--
     }
 
@@ -525,8 +538,85 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
         }
     }
 
-    fun onSavedSearchPress(search: EXHSavedSearch) {
+    fun onSavedSearchRename(search: EXHSavedSearch) {
+        state.update { it.copy(dialog = Dialog.RenameSavedSearch(search.id, search.name)) }
+    }
+
+    fun onSavedSearchUpdate(search: EXHSavedSearch, onToast: (StringResource) -> Unit) {
+        appScope.launch {
+            val query = state.value.toolbarQuery?.takeUnless {
+                it.isBlank() || it == GetRemoteManga.QUERY_POPULAR || it == GetRemoteManga.QUERY_LATEST
+            }?.trim()
+            val filterList = state.value.filters.ifEmpty { source!!.getFilterList() }
+            val filtersJson = try {
+                SavedSearchFilters.serialize(filterList)
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    onToast(SYMR.strings.save_search_invalid)
+                }
+                return@launch
+            }
+            upsertSavedSearch.await(
+                source = source!!.id,
+                name = search.name,
+                query = query,
+                filtersJson = filtersJson,
+            )
+        }
+    }
+
+    fun onSavedSearchDelete(search: EXHSavedSearch) {
         state.update { it.copy(dialog = Dialog.DeleteSavedSearch(search.id, search.name)) }
+    }
+
+    fun renameSearch(id: Long, name: String, onToast: (StringResource) -> Unit) {
+        appScope.launch {
+            val search = getSavedSearchById.awaitOrNull(id) ?: return@launch
+            try {
+                updateSavedSearch.await(id, name, search.query, search.filtersJson)
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    onToast(SYMR.strings.save_search_invalid_name)
+                }
+            }
+        }
+    }
+
+    private suspend fun hasTooManyFeeds(): Boolean {
+        return countFeedSavedSearchBySourceId.await(sourceId) > 10
+    }
+
+    fun onSavedSearchAddToFeed(
+        search: EXHSavedSearch,
+        onToast: (StringResource) -> Unit,
+    ) {
+        appScope.launch {
+            if (hasTooManyFeeds()) {
+                withContext(Dispatchers.Main) {
+                    onToast(SYMR.strings.too_many_in_feed)
+                }
+                return@launch
+            }
+            openAddFeed(search.id, search.name)
+        }
+    }
+
+    fun openAddFeed(feedId: Long, name: String) {
+        state.update { it.copy(dialog = Dialog.AddFeed(feedId, name)) }
+    }
+
+    fun createFeed(savedSearchId: Long) {
+        appScope.launch {
+            insertFeedSavedSearch.await(
+                FeedSavedSearch(
+                    id = -1,
+                    source = sourceId,
+                    savedSearch = savedSearchId,
+                    global = false,
+                    feedOrder = 0,
+                ),
+            )
+        }
     }
 
     fun saveSearch(

@@ -42,9 +42,14 @@ import tachiyomi.domain.manga.interactor.GetDuplicateLibraryManga
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.source.interactor.CountFeedSavedSearchBySourceId
 import tachiyomi.domain.source.interactor.DeleteSavedSearchById
 import tachiyomi.domain.source.interactor.GetRemoteManga
+import tachiyomi.domain.source.interactor.GetSavedSearchById
+import tachiyomi.domain.source.interactor.InsertFeedSavedSearch
 import tachiyomi.domain.source.interactor.InsertSavedSearch
+import tachiyomi.domain.source.interactor.UpdateSavedSearch
+import tachiyomi.domain.source.interactor.UpsertSavedSearch
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 
@@ -77,6 +82,11 @@ class BrowseRecommendsViewModel(
     uiPreferences: UiPreferences,
     deleteSavedSearchById: DeleteSavedSearchById,
     insertSavedSearch: InsertSavedSearch,
+    getSavedSearchById: GetSavedSearchById,
+    updateSavedSearch: UpdateSavedSearch,
+    upsertSavedSearch: UpsertSavedSearch,
+    countFeedSavedSearchBySourceId: CountFeedSavedSearchBySourceId,
+    insertFeedSavedSearch: InsertFeedSavedSearch,
     getExhSavedSearch: GetExhSavedSearch,
     @AppCoroutineScope appScope: CoroutineScope,
 ) : BrowseSourceViewModel(
@@ -103,6 +113,11 @@ class BrowseRecommendsViewModel(
     appScope = appScope,
     deleteSavedSearchById = deleteSavedSearchById,
     insertSavedSearch = insertSavedSearch,
+    getSavedSearchById = getSavedSearchById,
+    updateSavedSearch = updateSavedSearch,
+    upsertSavedSearch = upsertSavedSearch,
+    countFeedSavedSearchBySourceId = countFeedSavedSearchBySourceId,
+    insertFeedSavedSearch = insertFeedSavedSearch,
     getExhSavedSearch = getExhSavedSearch,
 ) {
     @AssistedFactory

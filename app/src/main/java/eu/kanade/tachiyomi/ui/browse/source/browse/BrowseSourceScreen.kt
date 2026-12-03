@@ -37,6 +37,8 @@ import eu.kanade.presentation.browse.components.BrowseSourceToolbar
 import eu.kanade.presentation.browse.components.RemoveMangaDialog
 import eu.kanade.presentation.browse.components.SavedSearchCreateDialog
 import eu.kanade.presentation.browse.components.SavedSearchDeleteDialog
+import eu.kanade.presentation.browse.components.SavedSearchRenameDialog
+import eu.kanade.presentation.browse.components.SourceFeedAddDialog
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.manga.DuplicateMangaDialog
 import eu.kanade.tachiyomi.source.online.HttpSource
@@ -286,7 +288,18 @@ fun BrowseSourceScreen(
                         context.toast(it)
                     }
                 },
-                onSavedSearchPress = viewModel::onSavedSearchPress,
+                onSavedSearchRename = viewModel::onSavedSearchRename,
+                onSavedSearchUpdate = { search ->
+                    viewModel.onSavedSearchUpdate(search) {
+                        context.toast(it)
+                    }
+                },
+                onSavedSearchAddToFeed = { search ->
+                    viewModel.onSavedSearchAddToFeed(search) {
+                        context.toast(it)
+                    }
+                },
+                onSavedSearchDelete = viewModel::onSavedSearchDelete,
                 openMangaDexRandom = if (viewModel.sourceIsMangaDex) {
                     {
                         viewModel.onMangaDexRandom {
@@ -363,6 +376,21 @@ fun BrowseSourceScreen(
             name = dialog.name,
             deleteSavedSearch = {
                 viewModel.deleteSearch(dialog.idToDelete)
+            },
+        )
+        is BrowseSourceViewModel.Dialog.RenameSavedSearch -> SavedSearchRenameDialog(
+            onDismissRequest = onDismissRequest,
+            name = dialog.name,
+            renameSavedSearch = { name ->
+                viewModel.renameSearch(dialog.id, name) { context.toast(it) }
+            },
+        )
+        is BrowseSourceViewModel.Dialog.AddFeed -> SourceFeedAddDialog(
+            onDismissRequest = onDismissRequest,
+            name = dialog.name,
+            addFeed = {
+                viewModel.createFeed(dialog.feedId)
+                onDismissRequest()
             },
         )
         // SY <--

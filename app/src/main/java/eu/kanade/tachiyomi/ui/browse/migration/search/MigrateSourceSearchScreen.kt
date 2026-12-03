@@ -140,7 +140,10 @@ fun MigrateSourceSearchScreen(
                 onSave = {},
                 savedSearches = emptyList(),
                 onSavedSearch = {},
-                onSavedSearchPress = {},
+                onSavedSearchRename = {},
+                onSavedSearchUpdate = {},
+                onSavedSearchAddToFeed = {},
+                onSavedSearchDelete = {},
                 openMangaDexRandom = null,
                 openMangaDexFollows = null,
                 // SY <--
