@@ -1,0 +1,56 @@
+-- SY-specific file
+
+CREATE TABLE source_category(
+    id INTEGER NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    `order` INTEGER NOT NULL UNIQUE,
+    state_version INTEGER NOT NULL DEFAULT 0,
+    state_uid INTEGER NOT NULL DEFAULT 0,
+    state_last_modified_at INTEGER NOT NULL DEFAULT 0,
+    state_is_syncing INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE source_category_assignment(
+    source_id INTEGER NOT NULL,
+    category_id INTEGER NOT NULL,
+    UNIQUE(source_id, category_id),
+    FOREIGN KEY(category_id) REFERENCES source_category(id)
+    ON DELETE CASCADE
+);
+
+CREATE INDEX source_category_assignment_category_id_index
+    ON source_category_assignment(category_id);
+
+CREATE TRIGGER update_source_category_version AFTER UPDATE ON source_category
+WHEN new.state_is_syncing = 0 AND (
+    new.name != old.name OR
+    new.`order` != old.`order`
+)
+BEGIN
+    UPDATE source_category
+    SET state_version = state_version + 1,
+        state_last_modified_at = strftime('%s', 'now')
+    WHERE id = new.id;
+END;
+
+CREATE TRIGGER insert_source_category_uid AFTER INSERT ON source_category
+BEGIN
+    UPDATE source_category
+    SET state_uid = CASE WHEN state_uid = 0 THEN abs(random()) ELSE state_uid END,
+        state_last_modified_at = CASE WHEN state_last_modified_at = 0 THEN strftime('%s', 'now') ELSE state_last_modified_at END
+    WHERE id = new.id;
+END;
+
+CREATE TRIGGER insert_source_category_assignment_update_version AFTER INSERT ON source_category_assignment
+BEGIN
+    UPDATE source_category
+    SET state_version = state_version + 1
+    WHERE id = new.category_id AND (SELECT state_is_syncing FROM source_category WHERE id = new.category_id) = 0;
+END;
+
+CREATE TRIGGER delete_source_category_assignment_update_version AFTER DELETE ON source_category_assignment
+BEGIN
+    UPDATE source_category
+    SET state_version = state_version + 1
+    WHERE id = old.category_id AND (SELECT state_is_syncing FROM source_category WHERE id = old.category_id) = 0;
+END;
