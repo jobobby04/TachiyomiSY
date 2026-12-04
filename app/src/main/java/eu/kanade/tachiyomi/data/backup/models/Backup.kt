@@ -20,5 +20,7 @@ data class Backup(
     // SY specific values
     @ProtoNumber(600) var backupSavedSearches: List<BackupSavedSearch> = emptyList(),
     @ProtoNumber(601) var backupFeeds: List<BackupFeed> = emptyList(),
+    @EncodeDefault
+    @ProtoNumber(602) var backupSourceCategories: List<BackupSourceCategory> = emptyList(),
     // SY <--
 )

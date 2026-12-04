@@ -406,6 +406,7 @@ When this option is disabled, the gestures still work the same way, but those in
     <string name="save_search_reorder_done">Done</string>
 
     <!-- Source Categories -->
+    <string name="source_categories">Source categories</string>
     <string name="no_source_categories">No source categories available</string>
     <string name="invalid_category_name">Invalid category name</string>
     <string name="pref_source_category_counts">Show source counts in categories</string>
