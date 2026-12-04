@@ -18,12 +18,17 @@ import tachiyomi.presentation.core.screens.LoadingScreen
 fun GlobalSearchScreen(
     searchQuery: String,
     extensionFilter: String?,
+    // SY -->
+    categoryId: Long? = null,
+    // SY <--
 ) {
     val navigator = LocalNavigator.current
 
     val viewModel =
         assistedMetroViewModel<GlobalSearchViewModel, GlobalSearchViewModel.Factory> {
-            create(initialQuery = searchQuery, initialExtensionFilter = extensionFilter)
+            // SY -->
+            create(initialQuery = searchQuery, initialExtensionFilter = extensionFilter, initialCategoryId = categoryId)
+            // SY <--
         }
     val state by viewModel.state.collectAsState()
     var showSingleLoadingScreen by remember {
@@ -62,6 +67,9 @@ fun GlobalSearchScreen(
             },
             onClickItem = { navigator.push(MangaRoute(it.id, true)) },
             onLongClickItem = { navigator.push(MangaRoute(it.id, true)) },
+            // SY -->
+            onCategoryFilterChange = viewModel::setCategoryFilter,
+            // SY <--
         )
     }
 }

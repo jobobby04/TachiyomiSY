@@ -161,6 +161,7 @@ class SourcesViewModel(
                     category.name,
                     isCategory = true,
                     count = if (showCounts) categorySources.size else null,
+                    categoryId = category.id,
                     key = "category-${category.id}",
                 )
                 result += categorySources.map { SourceUiModel.Item(it, categoryId = category.id) }

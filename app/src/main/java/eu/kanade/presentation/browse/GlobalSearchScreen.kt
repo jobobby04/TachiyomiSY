@@ -30,6 +30,9 @@ fun GlobalSearchScreen(
     onClickSource: (Source) -> Unit,
     onClickItem: (Manga) -> Unit,
     onLongClickItem: (Manga) -> Unit,
+    // SY -->
+    onCategoryFilterChange: (Long?) -> Unit = {},
+    // SY <--
 ) {
     Scaffold(
         topBar = { scrollBehavior ->
@@ -46,6 +49,11 @@ fun GlobalSearchScreen(
                 onlyShowHasResults = state.onlyShowHasResults,
                 onToggleResults = onToggleResults,
                 scrollBehavior = scrollBehavior,
+                // SY -->
+                categoryFilter = state.categoryFilter,
+                onCategoryFilterChange = onCategoryFilterChange,
+                categories = state.categories,
+                // SY <--
             )
         },
     ) { paddingValues ->

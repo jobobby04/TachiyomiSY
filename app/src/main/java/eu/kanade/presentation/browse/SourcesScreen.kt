@@ -1,6 +1,7 @@
 package eu.kanade.presentation.browse
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.browse.components.BaseSourceItem
@@ -60,6 +62,9 @@ fun SourcesScreen(
     onClickItem: (Source, Listing) -> Unit,
     onClickPin: (Source) -> Unit,
     onLongClickItem: (Source) -> Unit,
+    // SY -->
+    onLongClickCategoryHeader: (Long) -> Unit = {},
+    // SY <--
 ) {
     when {
         state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
@@ -101,6 +106,7 @@ fun SourcesScreen(
                                 // SY -->
                                 isCategory = model.isCategory,
                                 count = model.count,
+                                onLongClick = model.categoryId?.let { id -> { onLongClickCategoryHeader(id) } },
                                 // SY <--
                             )
                         }
@@ -128,6 +134,7 @@ private fun SourceHeader(
     // SY -->
     isCategory: Boolean,
     count: Int?,
+    onLongClick: (() -> Unit)? = null,
     // SY <--
     modifier: Modifier = Modifier,
 ) {
@@ -142,7 +149,18 @@ private fun SourceHeader(
         text = if (count != null) "$displayName · $count" else displayName,
         // SY <--
         modifier = modifier
-            .padding(horizontal = MaterialTheme.padding.medium, vertical = MaterialTheme.padding.small),
+            .padding(horizontal = MaterialTheme.padding.medium, vertical = MaterialTheme.padding.small)
+            // SY -->
+            .then(
+                if (onLongClick != null) {
+                    Modifier.pointerInput(Unit) {
+                        detectTapGestures(onLongPress = { onLongClick() })
+                    }
+                } else {
+                    Modifier
+                },
+            ),
+        // SY <--
         style = MaterialTheme.typography.header,
     )
 }
@@ -282,6 +300,7 @@ sealed interface SourceUiModel {
         // SY -->
         val isCategory: Boolean,
         val count: Int? = null,
+        val categoryId: Long? = null,
         val key: String,
         // SY <--
     ) : SourceUiModel

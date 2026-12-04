@@ -85,6 +85,11 @@ fun sourcesTab(
                 },
                 onClickPin = viewModel::togglePin,
                 onLongClickItem = viewModel::showSourceDialog,
+                // SY -->
+                onLongClickCategoryHeader = { categoryId ->
+                    navigator.push(GlobalSearchRoute(categoryId = categoryId))
+                },
+                // SY <--
             )
 
             // SY -->
