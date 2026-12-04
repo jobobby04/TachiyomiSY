@@ -17,6 +17,7 @@ import eu.kanade.tachiyomi.data.sync.service.SyncData
 import eu.kanade.tachiyomi.data.sync.service.SyncResult
 import eu.kanade.tachiyomi.data.sync.service.SyncYomiSyncService
 import eu.kanade.tachiyomi.util.system.workManager
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -31,6 +32,7 @@ import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.repository.MangaRepository
+import tachiyomi.domain.source.repository.SourceCategoryRepository
 import tachiyomi.domain.sync.repository.SyncRepository
 import java.io.File
 import java.io.IOException
@@ -60,6 +62,7 @@ class SyncManager(
     private val backupCreatorFactory: BackupCreator.Factory,
     private val notifier: SyncNotifier,
     private val mangaRestorerFactory: MangaRestorer.Factory,
+    private val sourceCategoryRepository: SourceCategoryRepository,
 ) {
     private val backupCreator: BackupCreator = backupCreatorFactory.create(false)
     private val mangaRestorer: MangaRestorer = mangaRestorerFactory.create(true)
@@ -101,11 +104,10 @@ class SyncManager(
             sourceSettings = syncOptions.sourceSettings,
             privateSettings = syncOptions.privateSettings,
 
-            // SY -->
             customInfo = syncOptions.customInfo,
             readEntries = syncOptions.readEntries,
             savedSearches = syncOptions.savedSearches,
-            // SY <--
+            sourceCategories = syncOptions.sourceCategories,
         )
 
         // Handle sync based on the selected service
@@ -157,9 +159,8 @@ class SyncManager(
             backupSourcePreferences = backupCreator.backupSourcePreferences(backupOptions),
             backupExtensionStores = backupCreator.backupExtensionStores(backupOptions),
 
-            // SY -->
             backupSavedSearches = backupCreator.backupSavedSearches(backupOptions),
-            // SY <--
+            backupSourceCategories = backupCreator.backupSourceCategories(backupOptions),
         )
         logcat(LogPriority.DEBUG) { "End create backup" }
 
@@ -239,9 +240,8 @@ class SyncManager(
             backupSourcePreferences = remoteBackup.backupSourcePreferences,
             backupExtensionStores = remoteBackup.backupExtensionStores,
 
-            // SY -->
             backupSavedSearches = remoteBackup.backupSavedSearches,
-            // SY <--
+            backupSourceCategories = remoteBackup.backupSourceCategories,
         )
 
         val hasMangaChanges = changedManga.isNotEmpty()
@@ -256,10 +256,12 @@ class SyncManager(
             extensionStoresDiffer(backup.backupExtensionStores, remoteBackup.backupExtensionStores)
         val hasSavedSearchChanges = remoteBackup.backupSavedSearches.isNotEmpty() &&
             remoteBackup.backupSavedSearches != backup.backupSavedSearches
+        val hasSourceCategoryChanges = remoteBackup.backupSourceCategories.isNotEmpty() &&
+            sourceCategoriesDiffer(backup.backupSourceCategories, remoteBackup.backupSourceCategories)
 
         if (!hasMangaChanges && !hasCategoryChanges && !hasSourceChanges &&
             !hasPreferenceChanges && !hasSourcePreferenceChanges &&
-            !hasExtensionRepoChanges && !hasSavedSearchChanges
+            !hasExtensionRepoChanges && !hasSavedSearchChanges && !hasSourceCategoryChanges
         ) {
             return ApplyOutcome.NOTHING_TO_APPLY
         }
@@ -274,6 +276,19 @@ class SyncManager(
             if (categoriesToDelete.isNotEmpty()) {
                 categoryRepository.deleteAll(categoriesToDelete.map { it.id })
                 categoriesToDelete.forEach { syncPreferences.rememberDeletedCategory(it.uid) }
+            }
+        }
+
+        if (syncOptions.sourceCategories) {
+            val mergedSourceCategoryUids = newSyncData.backupSourceCategories.map { it.uid }.toSet()
+            val mergedSourceCategoryNames = newSyncData.backupSourceCategories.map { it.name }.toSet()
+            val localSourceCategories = sourceCategoryRepository.getCategoriesAsFlow().first()
+            val sourceCategoriesToDelete = localSourceCategories.filter {
+                it.uid !in mergedSourceCategoryUids && it.name !in mergedSourceCategoryNames
+            }
+            if (sourceCategoriesToDelete.isNotEmpty()) {
+                sourceCategoryRepository.deleteAll(sourceCategoriesToDelete.map { it.id })
+                sourceCategoriesToDelete.forEach { syncPreferences.rememberDeletedSourceCategory(it.uid) }
             }
         }
 
@@ -298,9 +313,8 @@ class SyncManager(
                 libraryEntries = syncOptions.libraryEntries,
                 categories = syncOptions.categories,
                 extensionStores = syncOptions.extensionStores,
-                // SY -->
                 savedSearches = syncOptions.savedSearches,
-                // SY <--
+                sourceCategories = syncOptions.sourceCategories,
             ),
         )
         return if (applied) ApplyOutcome.APPLIED else ApplyOutcome.RESTORE_FAILED
@@ -319,7 +333,8 @@ class SyncManager(
         backupPreferences.isEmpty() &&
         backupSourcePreferences.isEmpty() &&
         backupExtensionStores.isEmpty() &&
-        backupSavedSearches.isEmpty()
+        backupSavedSearches.isEmpty() &&
+        backupSourceCategories.isEmpty()
 
     private fun writeSyncDataToCache(context: Context, backup: Backup): Uri? {
         val cacheFile = File(context.cacheDir, "tachiyomi_sync_data.proto.gz")

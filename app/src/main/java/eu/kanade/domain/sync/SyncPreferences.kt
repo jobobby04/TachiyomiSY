@@ -47,6 +47,10 @@ class SyncPreferences(
         Preference.appStateKey("sync_pending_deleted_category_uids"),
         emptySet(),
     )
+    val pendingDeletedSourceCategoryUids: Preference<Set<String>> = preferenceStore.getStringSet(
+        Preference.appStateKey("sync_pending_deleted_source_category_uids"),
+        emptySet(),
+    )
     val pendingDeletedChapterKeys: Preference<Set<String>> = preferenceStore.getStringSet(
         Preference.appStateKey("sync_pending_deleted_chapter_keys"),
         emptySet(),
@@ -99,6 +103,20 @@ class SyncPreferences(
         pendingDeletedCategoryUids.set(pendingDeletedCategoryUids.get() - uids.toSet())
     }
 
+    /**
+     * Remembers a deleted source category so the next SyncYomi v2 request can send it as a tombstone.
+     */
+    suspend fun rememberDeletedSourceCategory(uid: Long) {
+        if (uid == 0L || !isSyncYomiEnabled()) return
+        tombstoneMutex.withLock {
+            pendingDeletedSourceCategoryUids.set(pendingDeletedSourceCategoryUids.get() + uid.toString())
+        }
+    }
+
+    suspend fun forgetDeletedSourceCategories(uids: Collection<String>) = tombstoneMutex.withLock {
+        pendingDeletedSourceCategoryUids.set(pendingDeletedSourceCategoryUids.get() - uids.toSet())
+    }
+
     suspend fun rememberDeletedChapters(keys: Collection<String>) {
         if (keys.isEmpty() || !isSyncYomiEnabled()) return
         tombstoneMutex.withLock {
@@ -128,6 +146,7 @@ class SyncPreferences(
             customInfo = preferenceStore.getBoolean("customInfo", true).get(),
             readEntries = preferenceStore.getBoolean("readEntries", true).get(),
             savedSearches = preferenceStore.getBoolean("savedSearches", true).get(),
+            sourceCategories = preferenceStore.getBoolean("sourceCategories", true).get(),
             // SY <--
         )
     }
@@ -147,6 +166,7 @@ class SyncPreferences(
         preferenceStore.getBoolean("customInfo", true).set(syncSettings.customInfo)
         preferenceStore.getBoolean("readEntries", true).set(syncSettings.readEntries)
         preferenceStore.getBoolean("savedSearches", true).set(syncSettings.savedSearches)
+        preferenceStore.getBoolean("sourceCategories", true).set(syncSettings.sourceCategories)
         // SY <--
     }
 

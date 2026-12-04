@@ -37,6 +37,7 @@ internal class MergeRequest(
     val cursor: Long,
     val full: Boolean,
     val deletedCategories: Set<String> = emptySet(),
+    val deletedSourceCategories: Set<String> = emptySet(),
 )
 
 internal class MergeAnswer(
@@ -118,6 +119,9 @@ internal class SyncYomiApi(
             .add("Content-Encoding", "gzip")
         if (request.deletedCategories.isNotEmpty()) {
             headers.add("X-Sync-Deleted-Categories", request.deletedCategories.joinToString(","))
+        }
+        if (request.deletedSourceCategories.isNotEmpty()) {
+            headers.add("X-Sync-Deleted-Source-Categories", request.deletedSourceCategories.joinToString(","))
         }
 
         val answer = http.send(

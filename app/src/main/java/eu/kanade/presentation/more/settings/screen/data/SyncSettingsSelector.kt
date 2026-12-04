@@ -124,6 +124,7 @@ class SyncSettingsSelectorModel(
                 customInfo = syncSettings.customInfo,
                 readEntries = syncSettings.readEntries,
                 savedSearches = syncSettings.savedSearches,
+                sourceCategories = syncSettings.sourceCategories,
                 // SY <--
             )
         }
@@ -144,6 +145,7 @@ class SyncSettingsSelectorModel(
                 customInfo = backupOptions.customInfo,
                 readEntries = backupOptions.readEntries,
                 savedSearches = backupOptions.savedSearches,
+                sourceCategories = backupOptions.sourceCategories,
                 // SY <--
             )
         }

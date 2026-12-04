@@ -134,6 +134,7 @@ class SyncYomiSyncService(
         submitDeletedChapters()
 
         val pendingDeleted = syncPreferences.pendingDeletedCategoryUids.get()
+        val pendingDeletedSourceCategories = syncPreferences.pendingDeletedSourceCategoryUids.get()
         val answer = try {
             api.merge(
                 MergeRequest(
@@ -141,6 +142,7 @@ class SyncYomiSyncService(
                     cursor = syncPreferences.syncCursor.get(),
                     full = full,
                     deletedCategories = pendingDeleted,
+                    deletedSourceCategories = pendingDeletedSourceCategories,
                 ),
             )
         } catch (e: SyncYomiException) {
@@ -155,6 +157,7 @@ class SyncYomiSyncService(
         syncPreferences.recordUnappliedMergeAnswer(cursor)
         // Only drop the uids we actually sent; a category deleted during the request stays pending.
         syncPreferences.forgetDeletedCategories(pendingDeleted)
+        syncPreferences.forgetDeletedSourceCategories(pendingDeletedSourceCategories)
         if (full) {
             syncPreferences.lastFullSync.set(Clock.System.now().toEpochMilliseconds())
         }

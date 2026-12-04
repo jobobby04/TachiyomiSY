@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupChapter
 import eu.kanade.tachiyomi.data.backup.models.BackupHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
+import eu.kanade.tachiyomi.data.backup.models.BackupSourceCategory
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -70,6 +71,17 @@ class SyncDeltaTest {
         assertTrue(categoriesDiffer(local, listOf(BackupCategory(name = "Renamed", order = 0, uid = 7))))
         assertTrue(categoriesDiffer(local, listOf(BackupCategory(name = "Reading", order = 1, uid = 7))))
         assertTrue(categoriesDiffer(local, emptyList()))
+    }
+
+    @Test
+    fun `source categories compare by content, not identity`() {
+        val local = listOf(BackupSourceCategory(name = "Webtoons", order = 0, id = 3, uid = 7, sourceIds = listOf(1, 2)))
+        val same = listOf(BackupSourceCategory(name = "Webtoons", order = 0, id = 9, uid = 7, sourceIds = listOf(1, 2)))
+
+        assertFalse(sourceCategoriesDiffer(local, same))
+        assertTrue(sourceCategoriesDiffer(local, listOf(BackupSourceCategory(name = "Renamed", order = 0, uid = 7))))
+        assertTrue(sourceCategoriesDiffer(local, listOf(BackupSourceCategory(name = "Webtoons", order = 1, uid = 7))))
+        assertTrue(sourceCategoriesDiffer(local, emptyList()))
     }
 
     // A v2 delta response can carry categories but no manga; that must decode as an empty list.
