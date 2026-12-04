@@ -68,6 +68,11 @@ data object SettingsBrowseScreen : SearchableSettings {
                         subtitle = stringResource(SYMR.strings.pref_source_source_filtering_summery),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
+                        preference = sourcePreferences.sourcesTabShowCategoryCounts,
+                        title = stringResource(SYMR.strings.pref_source_category_counts),
+                        subtitle = stringResource(SYMR.strings.pref_source_category_counts_summary),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
                         preference = uiPreferences.useNewSourceNavigation,
                         title = stringResource(SYMR.strings.pref_source_navigation),
                         subtitle = stringResource(SYMR.strings.pref_source_navigation_summery),

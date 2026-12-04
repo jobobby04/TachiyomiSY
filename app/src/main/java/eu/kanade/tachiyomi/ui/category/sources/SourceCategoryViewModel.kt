@@ -13,6 +13,7 @@ import eu.kanade.domain.source.interactor.CreateSourceCategory
 import eu.kanade.domain.source.interactor.DeleteSourceCategory
 import eu.kanade.domain.source.interactor.GetSourceCategories
 import eu.kanade.domain.source.interactor.RenameSourceCategory
+import eu.kanade.domain.source.interactor.ReorderSourceCategories
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import tachiyomi.domain.source.model.SourceCategory
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.sy.SYMR
 import kotlin.time.Duration.Companion.seconds
@@ -38,6 +40,7 @@ class SourceCategoryViewModel(
     private val createSourceCategory: CreateSourceCategory,
     private val renameSourceCategory: RenameSourceCategory,
     private val deleteSourceCategory: DeleteSourceCategory,
+    private val reorderSourceCategories: ReorderSourceCategories,
 ) : ViewModel() {
 
     private val _events: Channel<SourceCategoryEvent> = Channel(Int.MAX_VALUE)
@@ -96,6 +99,21 @@ class SourceCategoryViewModel(
         }
     }
 
+    /**
+     * Reorders the categories to the given order.
+     *
+     * @param category The category to move.
+     * @param newIndex The new index of the category.
+     */
+    fun changeOrder(category: SourceCategory, newIndex: Int) {
+        viewModelScope.launch {
+            when (reorderSourceCategories.await(category, newIndex)) {
+                is ReorderSourceCategories.Result.InternalError -> _events.send(SourceCategoryEvent.InternalError)
+                else -> {}
+            }
+        }
+    }
+
     fun showDialog(dialog: SourceCategoryDialog) {
         this.dialog.value = dialog
     }
@@ -124,7 +142,7 @@ sealed class SourceCategoryScreenState {
 
     @Immutable
     data class Success(
-        val categories: List<String>,
+        val categories: List<SourceCategory>,
         val dialog: SourceCategoryDialog? = null,
     ) : SourceCategoryScreenState() {
 

@@ -408,6 +408,9 @@ When this option is disabled, the gestures still work the same way, but those in
     <!-- Source Categories -->
     <string name="no_source_categories">No source categories available</string>
     <string name="invalid_category_name">Invalid category name</string>
+    <string name="pref_source_category_counts">Show source counts in categories</string>
+    <string name="pref_source_category_counts_summary">Show the number of sources in each category header</string>
+    <string name="add_category_hint">New category name</string>
 
     <!-- Feed Tab -->
     <string name="feed">Feed</string>

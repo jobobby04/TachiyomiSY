@@ -1,7 +1,6 @@
 package eu.kanade.domain.source.interactor
 
 import dev.zacsweers.metro.Inject
-import kotlinx.coroutines.flow.first
 import tachiyomi.domain.source.model.Source
 import tachiyomi.domain.source.repository.SourceCategoryRepository
 
@@ -13,10 +12,7 @@ class SetSourceCategories(
     private val repository: SourceCategoryRepository,
 ) {
 
-    suspend fun await(source: Source, sourceCategories: List<String>) {
-        val nameToId = repository.getCategoriesAsFlow().first()
-            .associate { it.name.lowercase() to it.id }
-        val categoryIds = sourceCategories.mapNotNull { nameToId[it.lowercase()] }.toSet()
+    suspend fun await(source: Source, categoryIds: Set<Long>) {
         repository.setAssignments(source.id, categoryIds)
     }
 }
