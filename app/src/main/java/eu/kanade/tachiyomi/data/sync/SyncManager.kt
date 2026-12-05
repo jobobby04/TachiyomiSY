@@ -16,6 +16,7 @@ import eu.kanade.tachiyomi.data.sync.service.GoogleDriveSyncService
 import eu.kanade.tachiyomi.data.sync.service.SyncData
 import eu.kanade.tachiyomi.data.sync.service.SyncResult
 import eu.kanade.tachiyomi.data.sync.service.SyncYomiSyncService
+import eu.kanade.tachiyomi.data.sync.service.hasNothingNew
 import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
@@ -181,7 +182,12 @@ class SyncManager(
             return outcomeOfFailedSync(result.failure)
         }
 
-        val nothingNew = remoteBackup === syncData.backup || (result.protocolV2 && !result.changed)
+        val nothingNew = result.hasNothingNew(uploaded = syncData.backup)
+
+        if (!nothingNew && remoteBackup.deletions.isNotEmpty()) {
+            val library = LocalLibrary(mangaRepository, chapterRepository, categoryRepository)
+            applyDeletions(deletionPlan(remoteBackup.deletions), library, syncOptions)
+        }
 
         if (!nothingNew && !result.protocolV2) {
             // Stop the sync early if the remote backup is null or empty

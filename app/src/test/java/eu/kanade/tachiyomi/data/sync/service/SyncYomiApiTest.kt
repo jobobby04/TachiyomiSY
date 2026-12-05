@@ -367,4 +367,44 @@ class SyncYomiApiTest {
         assertTrue(api(server).postDeletedChapters(listOf("k")).isSuccessful)
         assertEquals(2, server.requests.size)
     }
+
+    @Test
+    fun `deletions are posted to the deletions route`() = runTest {
+        val server = FakeSyncServer(reply(200, "{}"))
+
+        api(server).postDeletions(listOf(DeletionItem("chapter", "1|/m\u001f/a")))
+
+        assertEquals("http://sync.example/api/sync/v2/deletions", server.requests.single().url.toString())
+    }
+
+    @Test
+    fun `deletions without a time are posted as kind and key only`() = runTest {
+        val server = FakeSyncServer(reply(200, "{}"))
+
+        api(server).postDeletions(listOf(DeletionItem("chapter", "1|/m\u001f/a")))
+
+        assertEquals("""{"items":[{"kind":"chapter","key":"1|/m\u001f/a"}]}""", server.bodies.single().decodeToString())
+    }
+
+    @Test
+    fun `deletions with a time are posted with it in unix seconds`() = runTest {
+        val server = FakeSyncServer(reply(200, "{}"))
+
+        api(server).postDeletions(listOf(DeletionItem("manga", "1|/b", actionTimeSeconds = 1_700_000_000)))
+
+        assertEquals(
+            """{"items":[{"kind":"manga","key":"1|/b","at":1700000000}]}""",
+            server.bodies.single().decodeToString(),
+        )
+    }
+
+    @Test
+    fun `deletions are retried after a server error`() = runTest {
+        val server = FakeSyncServer(reply(500), reply(200, "{}"))
+
+        val answer = api(server).postDeletions(listOf(DeletionItem("chapter", "k")))
+
+        assertTrue(answer.isSuccessful)
+        assertEquals(2, server.requests.size)
+    }
 }

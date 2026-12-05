@@ -46,6 +46,8 @@ class SyncYomiSyncService(
         )
     }
 
+    private val deletionUpload by lazy { DeletionUpload(api, syncPreferences) }
+
     @Serializable
     private data class SyncEvent(
         val event: SyncEventStatus,
@@ -131,7 +133,7 @@ class SyncYomiSyncService(
     private suspend fun doSyncV2(syncData: SyncData, full: Boolean): SyncResult {
         val backup = syncData.backup ?: return SyncResult(null, changed = false, protocolV2 = true)
 
-        submitDeletedChapters()
+        deletionUpload.submit()
 
         val pendingDeleted = syncPreferences.pendingDeletedCategoryUids.get()
         val pendingDeletedSourceCategories = syncPreferences.pendingDeletedSourceCategoryUids.get()
@@ -279,25 +281,5 @@ class SyncYomiSyncService(
                 logcat(LogPriority.ERROR) { "Failed to report sync event: ${e.message}" }
             }
         }
-    }
-
-    private suspend fun submitDeletedChapters() {
-        val sent = syncPreferences.pendingDeletedChapterKeys.get()
-        if (sent.isEmpty()) return
-
-        val answer = try {
-            api.postDeletedChapters(sent)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logcat(LogPriority.WARN) { "SyncYomi v2 deletions not sent: ${e.message}" }
-            return
-        }
-        if (!answer.isSuccessful) {
-            logcat(LogPriority.WARN) { "SyncYomi v2 deletions not applied: ${answer.code}" }
-            return
-        }
-        syncPreferences.forgetDeletedChapters(sent)
-        logcat(LogPriority.DEBUG) { "SyncYomi v2 deletions applied: ${sent.size} keys" }
     }
 }

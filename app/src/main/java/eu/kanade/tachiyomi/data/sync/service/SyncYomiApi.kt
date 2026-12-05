@@ -4,6 +4,8 @@ import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.POST
 import eu.kanade.tachiyomi.network.PUT
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -50,6 +52,18 @@ internal class MergeAnswer(
 @Serializable
 private data class DeletedChapters(val deletedChapters: List<String> = emptyList())
 
+@Serializable
+internal data class DeletionItem(
+    val kind: String,
+    val key: String,
+    @SerialName("at")
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val actionTimeSeconds: Long? = null,
+)
+
+@Serializable
+private data class Deletions(val items: List<DeletionItem>)
+
 internal class SyncYomiApi(
     private val http: RetryingHttp,
     private val host: String,
@@ -76,8 +90,13 @@ internal class SyncYomiApi(
         }
     }
 
-    suspend fun postDeletedChapters(keys: Collection<String>): HttpAnswer {
-        val body = json.encodeToString(DeletedChapters.serializer(), DeletedChapters(keys.toList()))
+    suspend fun postDeletions(items: List<DeletionItem>): HttpAnswer =
+        postDeletionBody(json.encodeToString(Deletions.serializer(), Deletions(items)))
+
+    suspend fun postDeletedChapters(keys: Collection<String>): HttpAnswer =
+        postDeletionBody(json.encodeToString(DeletedChapters.serializer(), DeletedChapters(keys.toList())))
+
+    private suspend fun postDeletionBody(body: String): HttpAnswer {
         return http.send(
             POST(
                 url = "$host/api/sync/v2/deletions",
