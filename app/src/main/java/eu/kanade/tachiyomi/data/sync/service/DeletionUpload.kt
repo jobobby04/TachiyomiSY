@@ -3,13 +3,18 @@ package eu.kanade.tachiyomi.data.sync.service
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.tachiyomi.data.sync.PendingMangaDeletion
 import eu.kanade.tachiyomi.data.sync.TOMBSTONE_CHAPTER
+import eu.kanade.tachiyomi.data.sync.TOMBSTONE_HISTORY
 import eu.kanade.tachiyomi.data.sync.TOMBSTONE_MANGA
+import eu.kanade.tachiyomi.data.sync.chapterTombstoneKey
+import eu.kanade.tachiyomi.data.sync.epochMillisToSeconds
 import eu.kanade.tachiyomi.data.sync.mangaTombstoneKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
 import logcat.logcat
+import tachiyomi.domain.history.model.PendingHistoryDeletion
+import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.repository.MangaRepository
 
 /**
@@ -21,14 +26,16 @@ internal class DeletionUpload(
     private val api: SyncYomiApi,
     private val syncPreferences: SyncPreferences,
     private val mangaRepository: MangaRepository,
+    private val historyRepository: HistoryRepository,
 ) {
 
     suspend fun submit() {
         val chapters = syncPreferences.pendingDeletedChapterKeys.get()
         val manga = pendingMangaStillGone()
-        if (chapters.isEmpty() && manga.isEmpty()) return
+        val history = historyRepository.getPendingHistoryDeletions()
+        if (chapters.isEmpty() && manga.isEmpty() && history.isEmpty()) return
 
-        val items = deletionItems(chapters, manga)
+        val items = deletionItems(chapters, manga, history)
         val answer = post { api.postDeletions(items) } ?: return
         if (!answer.isSuccessful) {
             logcat(LogPriority.WARN) { "SyncYomi v2 deletions not applied: ${answer.code}" }
@@ -43,6 +50,7 @@ internal class DeletionUpload(
 
         syncPreferences.forgetDeletedChapters(chapters)
         syncPreferences.forgetDeletedManga(manga)
+        historyRepository.clearPendingHistoryDeletion(history.map { it.id })
         logcat(LogPriority.DEBUG) { "SyncYomi v2 deletions applied: ${items.size} items" }
     }
 
@@ -78,9 +86,17 @@ internal class DeletionUpload(
 internal fun deletionItems(
     chapters: Collection<String>,
     manga: List<PendingMangaDeletion>,
+    history: List<PendingHistoryDeletion>,
 ): List<DeletionItem> =
     chapters.map { DeletionItem(TOMBSTONE_CHAPTER, it) } +
-        manga.map { DeletionItem(TOMBSTONE_MANGA, mangaTombstoneKey(it.manga), it.knownAtSeconds) }
+        manga.map { DeletionItem(TOMBSTONE_MANGA, mangaTombstoneKey(it.manga), it.knownAtSeconds) } +
+        history.map {
+            DeletionItem(
+                kind = TOMBSTONE_HISTORY,
+                key = chapterTombstoneKey(it.sourceId, it.mangaUrl, it.chapterUrl),
+                actionTimeSeconds = it.removedAtMs.epochMillisToSeconds().takeIf { seconds -> seconds > 0 },
+            )
+        }
 
 @Serializable
 private data class DeletionResponse(

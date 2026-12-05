@@ -9,6 +9,7 @@ import tachiyomi.domain.category.repository.CategoryRepository
 import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.manga.model.MangaTombstoneKey
 import tachiyomi.domain.manga.repository.MangaRepository
+import kotlin.time.Instant
 
 /**
  * SY-specific file
@@ -17,6 +18,7 @@ private const val LOG_TAG = "SyncDeletions"
 
 internal const val TOMBSTONE_MANGA = "manga"
 internal const val TOMBSTONE_CHAPTER = "chapter"
+internal const val TOMBSTONE_HISTORY = "history"
 internal const val TOMBSTONE_CATEGORY = "category"
 
 internal data class MangaTombstone(val manga: MangaTombstoneKey, val actionTimeSeconds: Long?)
@@ -139,3 +141,5 @@ private suspend fun LocalLibrary.localChapter(key: ChapterTombstoneKey) =
         ?.let { chapters.getChapterByUrlAndMangaId(key.chapterUrl, it.id) }
 
 private fun Long.isNotOlderThan(actionTimeSeconds: Long?): Boolean = actionTimeSeconds != null && this >= actionTimeSeconds
+
+internal fun Long.epochMillisToSeconds(): Long = Instant.fromEpochMilliseconds(this).epochSeconds

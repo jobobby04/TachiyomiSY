@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.data.sync.PendingMangaDeletion
 import eu.kanade.tachiyomi.data.sync.service.FakeSyncServer.Companion.drop
 import eu.kanade.tachiyomi.data.sync.service.FakeSyncServer.Companion.reply
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -13,6 +14,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.core.common.preference.InMemoryPreferenceStore.InMemoryPreference
+import tachiyomi.domain.history.model.PendingHistoryDeletion
+import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaTombstoneKey
 import tachiyomi.domain.manga.repository.MangaRepository
@@ -28,6 +31,7 @@ class DeletionUploadTest {
     private val mangaRepository: MangaRepository = mockk {
         coEvery { getMangaByUrlAndSourceId(any(), any()) } returns null
     }
+    private val historyRepository: HistoryRepository = mockk(relaxed = true)
 
     @Test
     fun `nothing is sent when nothing is pending`() = runTest {
@@ -42,13 +46,15 @@ class DeletionUploadTest {
     fun `every pending tombstone goes out in one items request`() = runTest {
         queueChapter()
         queueManga(knownAtSeconds = 1_700_000_050)
+        queueHistory(removedAtMs = 1_700_000_100_123)
         val server = FakeSyncServer(reply(200, CURRENT_SERVER_ANSWER))
 
         upload(server).submit()
 
         assertEquals(
             """{"items":[{"kind":"chapter","key":"1|/m\u001f/m/ch1"},""" +
-                """{"kind":"manga","key":"1|/gone","at":1700000050}]}""",
+                """{"kind":"manga","key":"1|/gone","at":1700000050},""" +
+                """{"kind":"history","key":"1|/m\u001f/m/ch2","at":1700000100}]}""",
             server.bodies.single().decodeToString(),
         )
         assertEquals("http://sync.example/api/sync/v2/deletions", server.requests.single().url.toString())
@@ -58,6 +64,7 @@ class DeletionUploadTest {
     fun `a server that accounts for every item clears the chapter queue`() = runTest {
         queueChapter()
         queueManga()
+        queueHistory()
         val server = FakeSyncServer(reply(200, CURRENT_SERVER_ANSWER))
 
         upload(server).submit()
@@ -69,11 +76,24 @@ class DeletionUploadTest {
     fun `a server that accounts for every item clears the manga queue`() = runTest {
         queueChapter()
         queueManga()
+        queueHistory()
         val server = FakeSyncServer(reply(200, CURRENT_SERVER_ANSWER))
 
         upload(server).submit()
 
         assertEquals(emptyList<PendingMangaDeletion>(), preferences.pendingMangaDeletions())
+    }
+
+    @Test
+    fun `a server that accounts for every item clears the history queue`() = runTest {
+        queueChapter()
+        queueManga()
+        queueHistory(id = 5)
+        val server = FakeSyncServer(reply(200, CURRENT_SERVER_ANSWER))
+
+        upload(server).submit()
+
+        coVerify(exactly = 1) { historyRepository.clearPendingHistoryDeletion(listOf(5L)) }
     }
 
     @Test
@@ -108,6 +128,17 @@ class DeletionUploadTest {
     }
 
     @Test
+    fun `an older server keeps the history queued`() = runTest {
+        queueChapter()
+        queueHistory()
+        val server = FakeSyncServer(reply(200, OLDER_SERVER_ANSWER), reply(200, OLDER_SERVER_ANSWER))
+
+        upload(server).submit()
+
+        coVerify(exactly = 0) { historyRepository.clearPendingHistoryDeletion(any()) }
+    }
+
+    @Test
     fun `an older server that refuses the legacy chapters keeps them queued`() = runTest {
         queueChapter()
         val server = FakeSyncServer(reply(200, OLDER_SERVER_ANSWER), reply(404))
@@ -131,6 +162,7 @@ class DeletionUploadTest {
     fun `a refused request keeps every queue and sends nothing again`() = runTest {
         queueChapter()
         queueManga()
+        queueHistory()
         val server = FakeSyncServer(reply(404))
 
         upload(server).submit()
@@ -138,6 +170,7 @@ class DeletionUploadTest {
         assertEquals(1, server.requests.size)
         assertEquals(setOf(CHAPTER_KEY), preferences.pendingDeletedChapterKeys.get())
         assertEquals(1, preferences.pendingMangaDeletions().size)
+        coVerify(exactly = 0) { historyRepository.clearPendingHistoryDeletion(any()) }
     }
 
     @Test
@@ -176,6 +209,7 @@ class DeletionUploadTest {
         ),
         syncPreferences = preferences,
         mangaRepository = mangaRepository,
+        historyRepository = historyRepository,
     )
 
     private suspend fun queueChapter() = preferences.rememberDeletedChapters(listOf(CHAPTER_KEY))
@@ -185,9 +219,14 @@ class DeletionUploadTest {
         preferences.pendingDeletedManga.set(preferences.pendingDeletedManga.get() + deletion.encode())
     }
 
+    private fun queueHistory(id: Long = 1, removedAtMs: Long = 1_700_000_000_000) {
+        val deletion = PendingHistoryDeletion(id, sourceId = 1, mangaUrl = "/m", chapterUrl = "/m/ch2", removedAtMs)
+        coEvery { historyRepository.getPendingHistoryDeletions() } returns listOf(deletion)
+    }
+
     private companion object {
         const val CHAPTER_KEY = "1|/m\u001f/m/ch1"
-        const val CURRENT_SERVER_ANSWER = """{"acknowledged":2,"applied":2}"""
+        const val CURRENT_SERVER_ANSWER = """{"acknowledged":3,"applied":3}"""
         const val OLDER_SERVER_ANSWER = """{"acknowledged":1}"""
     }
 }
