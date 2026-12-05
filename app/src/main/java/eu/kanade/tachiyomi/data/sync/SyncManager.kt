@@ -65,6 +65,7 @@ class SyncManager(
     private val notifier: SyncNotifier,
     private val mangaRestorerFactory: MangaRestorer.Factory,
     private val sourceCategoryRepository: SourceCategoryRepository,
+    private val pendingTombstones: PendingTombstones,
 ) {
     private val backupCreator: BackupCreator = backupCreatorFactory.create(false)
     private val mangaRestorer: MangaRestorer = mangaRestorerFactory.create(true)
@@ -146,6 +147,8 @@ class SyncManager(
             return outcomeOf(e)
         }
 
+        pendingTombstones.dropHistoryNoServerCanReceive()
+
         val databaseManga = if (full) {
             getAllMangaThatNeedsSync()
         } else {
@@ -187,7 +190,13 @@ class SyncManager(
         val nothingNew = result.hasNothingNew(uploaded = syncData.backup)
 
         if (!nothingNew && remoteBackup.deletions.isNotEmpty()) {
-            val library = LocalLibrary(mangaRepository, chapterRepository, historyRepository, categoryRepository)
+            val library = LocalLibrary(
+                mangaRepository,
+                chapterRepository,
+                historyRepository,
+                categoryRepository,
+                sourceCategoryRepository,
+            )
             applyDeletions(deletionPlan(remoteBackup.deletions), library, syncOptions)
         }
 

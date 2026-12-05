@@ -4,15 +4,24 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.domain.sync.models.SyncSettings
+import eu.kanade.tachiyomi.data.sync.ItemId
 import eu.kanade.tachiyomi.data.sync.PendingMangaDeletion
+import eu.kanade.tachiyomi.data.sync.PendingSourceCategoryDeletion
 import eu.kanade.tachiyomi.data.sync.SyncManager
+import eu.kanade.tachiyomi.data.sync.SyncedItem
+import eu.kanade.tachiyomi.data.sync.decodeSyncedItems
+import eu.kanade.tachiyomi.data.sync.encodeEntries
 import eu.kanade.tachiyomi.data.sync.models.SyncTriggerOptions
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.manga.model.RemovedManga
 import java.util.UUID
+import kotlin.time.Clock
 
 /**
  * SY-specific file
@@ -44,6 +53,11 @@ class SyncPreferences(
         Preference.appStateKey("sync_server_supports_v2"),
         false,
     )
+    val serverSupportsItems: Preference<Boolean> = preferenceStore.getBoolean(
+        Preference.appStateKey("sync_server_supports_items"),
+        false,
+    )
+    val v2ProbedAtMillis: Preference<Long> = preferenceStore.getLong(Preference.appStateKey("sync_v2_probed_at"), 0L)
     val v2ProbedHost: Preference<String> = preferenceStore.getString(Preference.appStateKey("sync_v2_probed_host"), "")
     val pendingDeletedCategoryUids: Preference<Set<String>> = preferenceStore.getStringSet(
         Preference.appStateKey("sync_pending_deleted_category_uids"),
@@ -59,6 +73,10 @@ class SyncPreferences(
     )
     val pendingDeletedManga: Preference<Set<String>> = preferenceStore.getStringSet(
         Preference.appStateKey("sync_pending_deleted_manga"),
+        emptySet(),
+    )
+    private val syncedItemEntries: Preference<Set<String>> = preferenceStore.getStringSet(
+        Preference.appStateKey("sync_source_category_items"),
         emptySet(),
     )
     private val tombstoneMutex = Mutex()
@@ -109,18 +127,30 @@ class SyncPreferences(
         pendingDeletedCategoryUids.set(pendingDeletedCategoryUids.get() - uids.toSet())
     }
 
+    internal fun pendingSourceCategoryDeletions(): List<PendingSourceCategoryDeletion> =
+        pendingDeletedSourceCategoryUids.get().mapNotNull(PendingSourceCategoryDeletion::decode)
+
+    fun pendingSourceCategoryUids(): Set<String> =
+        pendingSourceCategoryDeletions().mapTo(mutableSetOf()) { it.uid.toString() }
+
     /**
      * Remembers a deleted source category so the next SyncYomi v2 request can send it as a tombstone.
      */
-    suspend fun rememberDeletedSourceCategory(uid: Long) {
-        if (uid == 0L || !isSyncYomiEnabled()) return
+    suspend fun rememberDeletedSourceCategory(uid: Long, atSeconds: Long? = null) {
+        if (uid == 0L || !isSyncYomiEnabled() || !getSyncSettings().sourceCategories) return
+        val deletion = PendingSourceCategoryDeletion(uid, atSeconds?.takeIf { it > 0 } ?: Clock.System.now().epochSeconds)
         tombstoneMutex.withLock {
-            pendingDeletedSourceCategoryUids.set(pendingDeletedSourceCategoryUids.get() + uid.toString())
+            val kept = pendingSourceCategoryDeletions().filterNot { it.uid == uid }
+            pendingDeletedSourceCategoryUids.set((kept + deletion).mapTo(mutableSetOf(), PendingSourceCategoryDeletion::encode))
         }
     }
 
     suspend fun forgetDeletedSourceCategories(uids: Collection<String>) = tombstoneMutex.withLock {
-        pendingDeletedSourceCategoryUids.set(pendingDeletedSourceCategoryUids.get() - uids.toSet())
+        val forgotten = uids.toSet()
+        val remaining = pendingDeletedSourceCategoryUids.get()
+            .filterNot { PendingSourceCategoryDeletion.decode(it)?.uid?.toString() in forgotten }
+            .toSet()
+        pendingDeletedSourceCategoryUids.set(remaining)
     }
 
     suspend fun rememberDeletedChapters(keys: Collection<String>) {
@@ -157,6 +187,31 @@ class SyncPreferences(
         val remaining = pending - deletions.mapTo(mutableSetOf(), PendingMangaDeletion::encode)
         if (remaining.size != pending.size) pendingDeletedManga.set(remaining)
     }
+
+    internal fun syncedItems(): Map<ItemId, SyncedItem> = decodeSyncedItems(syncedItemEntries.get())
+
+    internal fun setSyncedItems(items: Map<ItemId, SyncedItem>) = syncedItemEntries.set(items.encodeEntries())
+
+    fun resetSyncedItems() {
+        syncedItemEntries.delete()
+        fullSyncRequested.set(true)
+    }
+
+    suspend fun forgetAllDeletions() = tombstoneMutex.withLock {
+        pendingDeletedCategoryUids.set(emptySet())
+        pendingDeletedSourceCategoryUids.set(emptySet())
+        pendingDeletedChapterKeys.set(emptySet())
+        pendingDeletedManga.set(emptySet())
+    }
+
+    fun syncServer(): SyncServer = SyncServer(syncService.get(), clientHost.get(), clientAPIKey.get())
+
+    fun syncServers(): Flow<SyncServer> =
+        combine(syncService.changes(), clientHost.changes(), clientAPIKey.changes(), ::SyncServer)
+            .distinctUntilChanged()
+
+    fun syncsItems(): Boolean =
+        isSyncYomiEnabled() && v2ProbedHost.get() == clientHost.get() && serverSupportsV2.get() && serverSupportsItems.get()
 
     fun historyTombstoneDeliverability(): HistoryTombstoneDeliverability {
         if (!isSyncYomiEnabled()) return HistoryTombstoneDeliverability.UNDELIVERABLE
@@ -228,4 +283,8 @@ class SyncPreferences(
         preferenceStore.getBoolean("sync_on_app_resume", false)
             .set(syncTriggerOptions.syncOnAppResume)
     }
+}
+
+data class SyncServer(val service: Int, val host: String, val apiKey: String) {
+    override fun toString() = "SyncServer(service=$service, host=$host)"
 }

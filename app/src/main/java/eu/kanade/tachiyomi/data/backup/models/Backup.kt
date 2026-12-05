@@ -24,5 +24,6 @@ data class Backup(
     @ProtoNumber(602) var backupSourceCategories: List<BackupSourceCategory> = emptyList(),
     /** SyncYomi reserves protobuf fields 11000 to 11099 of the backup envelope for itself. */
     @ProtoNumber(11000) var deletions: List<BackupDeletedItem> = emptyList(),
+    @ProtoNumber(11001) var items: List<BackupSyncItem> = emptyList(),
     // SY <--
 )
