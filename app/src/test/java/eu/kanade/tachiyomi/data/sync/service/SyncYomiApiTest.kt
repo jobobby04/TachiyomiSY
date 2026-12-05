@@ -293,6 +293,16 @@ class SyncYomiApiTest {
     }
 
     @Test
+    fun `a value with a comma fails as an invalid pair`() = runTest {
+        val server = FakeSyncServer(reply(200))
+
+        val failure = runCatching { api(server, extraHeaders = "Accept: a, b").supportsV2() }.exceptionOrNull()
+
+        assertEquals(INVALID_EXTRA_HEADER_MESSAGE, failure!!.message)
+        assertTrue(server.requests.isEmpty())
+    }
+
+    @Test
     fun `only the fixed size calls carry a call timeout`() = runTest {
         val server = FakeSyncServer(
             reply(200, encoded(backup()), answerHeaders()),
