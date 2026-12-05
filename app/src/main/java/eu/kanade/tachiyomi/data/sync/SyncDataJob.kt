@@ -82,6 +82,8 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
 
     @Inject private lateinit var pendingTombstones: PendingTombstones
 
+    @Inject private lateinit var chapterActions: SyncChapterActions
+
     override suspend fun doWork(): Result {
         graph.inject(this)
 
@@ -99,7 +101,7 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
         setForegroundSafely()
 
         return try {
-            val outcome = SyncManager(context, mangaRepository, chapterRepository, historyRepository, categoryRepository, syncRepository, syncPreferences, json, protoBuf, getCategories, backupCreatorFactory, notifier, mangaRestorerFactory, sourceCategoryRepository, pendingTombstones).syncData()
+            val outcome = SyncManager(context, mangaRepository, chapterRepository, historyRepository, categoryRepository, syncRepository, syncPreferences, json, protoBuf, getCategories, backupCreatorFactory, notifier, mangaRestorerFactory, sourceCategoryRepository, pendingTombstones, chapterActions).syncData()
             resultOf(outcome, automatic)
         } catch (e: OutOfMemoryError) {
             logcat(LogPriority.ERROR, e)
