@@ -324,7 +324,16 @@ class RestoreRepositoryImpl(
                 )
             }
 
+        // SY -->
+        val chapterIdsWithPendingDeletion = database.historyQueries
+            .getPendingHistoryDeletionChapterIdsByMangaId(manga.id)
+            .awaitAsList()
+            .toSet()
+        // SY <--
         toUpdate.forEach { (chapterId, readAt, readDuration) ->
+            // SY -->
+            if (chapterId in chapterIdsWithPendingDeletion) return@forEach
+            // SY <--
             database.historyQueries.upsert(chapterId = chapterId, readAt = readAt, readDuration = readDuration)
         }
     }

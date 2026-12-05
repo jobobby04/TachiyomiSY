@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import tachiyomi.domain.history.model.History
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.HistoryWithRelations
+import tachiyomi.domain.history.model.PendingHistoryDeletion
 
 interface HistoryRepository {
 
@@ -17,11 +18,25 @@ interface HistoryRepository {
 
     suspend fun getHistoryByMangaIds(mangaIds: List<Long>): Map<Long, List<History>>
 
-    suspend fun resetHistory(historyId: Long)
+    suspend fun resetHistory(
+        historyId: Long,
+        // SY -->
+        removedAtMs: Long?,
+        // SY <--
+    )
 
-    suspend fun resetHistoryByMangaId(mangaId: Long)
+    suspend fun resetHistoryByMangaId(
+        mangaId: Long,
+        // SY -->
+        removedAtMs: Long?,
+        // SY <--
+    )
 
-    suspend fun deleteAllHistory(): Boolean
+    suspend fun deleteAllHistory(
+        // SY -->
+        removedAtMs: Long?,
+        // SY <--
+    ): Boolean
 
     suspend fun deleteResetHistory()
 
@@ -29,5 +44,13 @@ interface HistoryRepository {
 
     // SY -->
     suspend fun upsertAllHistory(historyUpdate: List<HistoryUpdate>)
+
+    suspend fun getPendingHistoryDeletions(): List<PendingHistoryDeletion>
+
+    suspend fun clearPendingHistoryDeletion(ids: Collection<Long>)
+
+    suspend fun clearAllPendingHistoryDeletions()
+
+    suspend fun deleteHistory(chapterIds: Collection<Long>, actionTimeSeconds: Long?)
     // SY <--
 }

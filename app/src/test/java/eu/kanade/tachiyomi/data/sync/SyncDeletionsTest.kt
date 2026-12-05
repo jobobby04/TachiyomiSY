@@ -12,6 +12,7 @@ import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.category.repository.CategoryRepository
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.chapter.repository.ChapterRepository
+import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaTombstoneKey
 import tachiyomi.domain.manga.repository.MangaRepository
@@ -23,8 +24,9 @@ class SyncDeletionsTest {
 
     private val mangaRepository: MangaRepository = mockk(relaxed = true)
     private val chapterRepository: ChapterRepository = mockk(relaxed = true)
+    private val historyRepository: HistoryRepository = mockk(relaxed = true)
     private val categoryRepository: CategoryRepository = mockk(relaxed = true)
-    private val library = LocalLibrary(mangaRepository, chapterRepository, categoryRepository)
+    private val library = LocalLibrary(mangaRepository, chapterRepository, historyRepository, categoryRepository)
 
     @Test
     fun `manga tombstones keep every later separator in the url`() {
@@ -50,6 +52,16 @@ class SyncDeletionsTest {
     }
 
     @Test
+    fun `a history tombstone carries its action time`() {
+        val plan = deletionPlan(listOf(item(TOMBSTONE_HISTORY, "2|/other\u001f/other/ch", actionTimeSeconds = 1_700_000_123)))
+
+        assertEquals(
+            listOf(ChapterTombstone(ChapterTombstoneKey(MangaTombstoneKey(2, "/other"), "/other/ch"), 1_700_000_123)),
+            plan.history,
+        )
+    }
+
+    @Test
     fun `category tombstones are read by uid and by name`() {
         val plan = deletionPlan(listOf(item(TOMBSTONE_CATEGORY, "uid:12"), item(TOMBSTONE_CATEGORY, "name:Reading")))
 
@@ -64,6 +76,7 @@ class SyncDeletionsTest {
                 item(TOMBSTONE_MANGA, "1|"),
                 item(TOMBSTONE_MANGA, "abc|/m"),
                 item(TOMBSTONE_CHAPTER, "1|/m"),
+                item(TOMBSTONE_HISTORY, "1|/m"),
                 item(TOMBSTONE_CATEGORY, "other:1"),
                 item(TOMBSTONE_CATEGORY, "uid:x"),
                 item(TOMBSTONE_CATEGORY, "name:"),
@@ -72,11 +85,12 @@ class SyncDeletionsTest {
 
         applyDeletions(plan, library, SyncSettings())
 
-        assertEquals(7, plan.unreadable)
+        assertEquals(8, plan.unreadable)
         coVerify(exactly = 0) {
             mangaRepository.getMangaByUrlAndSourceId(any(), any())
             mangaRepository.deleteManga(any())
             chapterRepository.removeChaptersWithIds(any())
+            historyRepository.deleteHistory(any(), any())
             categoryRepository.deleteAll(any())
         }
     }
@@ -90,6 +104,7 @@ class SyncDeletionsTest {
         coVerify(exactly = 1) { mangaRepository.deleteManga(7) }
         coVerify(exactly = 0) {
             chapterRepository.removeChaptersWithIds(any())
+            historyRepository.deleteHistory(any(), any())
         }
     }
 
@@ -130,6 +145,7 @@ class SyncDeletionsTest {
         coVerify(exactly = 1) { chapterRepository.removeChaptersWithIds(listOf(42L)) }
         coVerify(exactly = 0) {
             mangaRepository.deleteManga(any())
+            historyRepository.deleteHistory(any(), any())
         }
     }
 
@@ -145,6 +161,55 @@ class SyncDeletionsTest {
         )
 
         coVerify(exactly = 0) { chapterRepository.removeChaptersWithIds(any()) }
+    }
+
+    @Test
+    fun `a history tombstone without an action time deletes the entry whatever its read`() = runTest {
+        stubLocalManga()
+        stubLocalChapter(42, "/m/ch1")
+
+        applyDeletions(deletionPlan(listOf(item(TOMBSTONE_HISTORY, "1|/m\u001f/m/ch1"))), library, SyncSettings())
+
+        coVerify(exactly = 1) { historyRepository.deleteHistory(listOf(42L), null) }
+        coVerify(exactly = 0) {
+            mangaRepository.deleteManga(any())
+            chapterRepository.removeChaptersWithIds(any())
+        }
+    }
+
+    @Test
+    fun `history tombstones with different action times are deleted separately`() = runTest {
+        stubLocalManga()
+        stubLocalChapter(42, "/m/ch1")
+        stubLocalChapter(43, "/m/ch2")
+        val plan = deletionPlan(
+            listOf(
+                item(TOMBSTONE_HISTORY, "1|/m\u001f/m/ch1", actionTimeSeconds = 1_700_000_100),
+                item(TOMBSTONE_HISTORY, "1|/m\u001f/m/ch2", actionTimeSeconds = 1_700_000_200),
+            ),
+        )
+
+        applyDeletions(plan, library, SyncSettings())
+
+        coVerify(exactly = 1) { historyRepository.deleteHistory(listOf(42L), 1_700_000_100) }
+        coVerify(exactly = 1) { historyRepository.deleteHistory(listOf(43L), 1_700_000_200) }
+    }
+
+    @Test
+    fun `history tombstones of one action time share a delete`() = runTest {
+        stubLocalManga()
+        stubLocalChapter(42, "/m/ch1")
+        stubLocalChapter(43, "/m/ch2")
+        val plan = deletionPlan(
+            listOf(
+                item(TOMBSTONE_HISTORY, "1|/m\u001f/m/ch1", actionTimeSeconds = 1_700_000_100),
+                item(TOMBSTONE_HISTORY, "1|/m\u001f/m/ch2", actionTimeSeconds = 1_700_000_100),
+            ),
+        )
+
+        applyDeletions(plan, library, SyncSettings())
+
+        coVerify(exactly = 1) { historyRepository.deleteHistory(listOf(42L, 43L), 1_700_000_100) }
     }
 
     @Test
@@ -211,6 +276,7 @@ class SyncDeletionsTest {
             listOf(
                 item(TOMBSTONE_MANGA, "1|/unknown", actionTimeSeconds = 100),
                 item(TOMBSTONE_CHAPTER, "1|/unknown\u001f/unknown/ch"),
+                item(TOMBSTONE_HISTORY, "1|/unknown\u001f/unknown/ch"),
                 item(TOMBSTONE_CATEGORY, "uid:404"),
             ),
         )
@@ -220,6 +286,7 @@ class SyncDeletionsTest {
         coVerify(exactly = 0) {
             mangaRepository.deleteManga(any())
             chapterRepository.removeChaptersWithIds(any())
+            historyRepository.deleteHistory(any(), any())
             categoryRepository.deleteAll(any())
         }
     }
@@ -234,6 +301,7 @@ class SyncDeletionsTest {
             mangaRepository.getMangaByUrlAndSourceId(any(), any())
             mangaRepository.deleteManga(any())
             chapterRepository.removeChaptersWithIds(any())
+            historyRepository.deleteHistory(any(), any())
             categoryRepository.getAll()
             categoryRepository.deleteAll(any())
         }
@@ -264,6 +332,20 @@ class SyncDeletionsTest {
         )
 
         coVerify(exactly = 0) { chapterRepository.removeChaptersWithIds(any()) }
+    }
+
+    @Test
+    fun `history is not deleted when history sync is off`() = runTest {
+        stubLocalManga()
+        stubLocalChapter(42, "/m/ch1")
+
+        applyDeletions(
+            deletionPlan(listOf(item(TOMBSTONE_HISTORY, "1|/m\u001f/m/ch1"))),
+            library,
+            SyncSettings(history = false),
+        )
+
+        coVerify(exactly = 0) { historyRepository.deleteHistory(any(), any()) }
     }
 
     @Test

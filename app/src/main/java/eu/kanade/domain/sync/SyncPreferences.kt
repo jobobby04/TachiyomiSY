@@ -158,6 +158,17 @@ class SyncPreferences(
         if (remaining.size != pending.size) pendingDeletedManga.set(remaining)
     }
 
+    fun historyTombstoneDeliverability(): HistoryTombstoneDeliverability {
+        if (!isSyncYomiEnabled()) return HistoryTombstoneDeliverability.UNDELIVERABLE
+        if (!getSyncSettings().history) return HistoryTombstoneDeliverability.UNDELIVERABLE
+        if (v2ProbedHost.get() != clientHost.get()) return HistoryTombstoneDeliverability.UNKNOWN
+        return if (serverSupportsV2.get()) {
+            HistoryTombstoneDeliverability.DELIVERABLE
+        } else {
+            HistoryTombstoneDeliverability.UNDELIVERABLE
+        }
+    }
+
     fun getSyncSettings(): SyncSettings {
         return SyncSettings(
             libraryEntries = preferenceStore.getBoolean("library_entries", true).get(),
