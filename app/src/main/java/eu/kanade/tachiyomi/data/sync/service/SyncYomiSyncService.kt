@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.sync.SyncNotifier
 import eu.kanade.tachiyomi.data.sync.fullSyncDue
 import eu.kanade.tachiyomi.data.sync.recordUnappliedMergeAnswer
+import eu.kanade.tachiyomi.data.sync.withoutDeletedSourceCategories
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -38,6 +39,8 @@ class SyncYomiSyncService(
     private val historyRepository: HistoryRepository,
 ) : SyncService(context, json, syncPreferences) {
 
+    private val server = syncPreferences.syncServer()
+
     private val api by lazy {
         SyncYomiApi(
             http = RetryingHttp(SyncHttpClient.shared),
@@ -50,7 +53,11 @@ class SyncYomiSyncService(
         )
     }
 
-    private val deletionUpload by lazy { DeletionUpload(api, syncPreferences, mangaRepository, historyRepository) }
+    private val deletionUpload by lazy {
+        DeletionUpload(api, syncPreferences, mangaRepository, historyRepository, server)
+    }
+
+    private val categoryDeletions = MergeCategoryDeletions(syncPreferences, server)
 
     @Serializable
     private data class SyncEvent(
@@ -71,14 +78,14 @@ class SyncYomiSyncService(
         SYNC_CANCELLED,
     }
 
-    override suspend fun doSync(syncData: SyncData, full: Boolean): SyncResult {
+    override suspend fun doSync(syncData: SyncData, full: Boolean, itemsMode: Boolean): SyncResult {
         reportSyncEvent(SyncEventStatus.SYNC_STARTED)
 
         var v2 = false
         try {
             v2 = supportsV2()
             return if (v2) {
-                doSyncV2(syncData, full)
+                doSyncV2(syncData, full, itemsMode)
             } else {
                 doSyncV1(syncData)
             }
@@ -134,21 +141,25 @@ class SyncYomiSyncService(
      * Protocol v2: the server merges. We upload what changed since the last successful sync (or the whole
      * library when [full]) and restore whatever the server says we are missing. No local merge.
      */
-    private suspend fun doSyncV2(syncData: SyncData, full: Boolean): SyncResult {
+    private suspend fun doSyncV2(syncData: SyncData, full: Boolean, itemsMode: Boolean): SyncResult {
         val backup = syncData.backup ?: return SyncResult(null, changed = false, protocolV2 = true)
 
-        deletionUpload.submit()
+        val submittedSourceCategories = if (itemsMode) {
+            syncPreferences.pendingSourceCategoryDeletions().mapTo(mutableSetOf()) { it.uid }
+        } else {
+            emptySet()
+        }
+        deletionUpload.submit(sourceCategoriesAsItems = itemsMode)
 
-        val pendingDeleted = syncPreferences.pendingDeletedCategoryUids.get()
-        val pendingDeletedSourceCategories = syncPreferences.pendingDeletedSourceCategoryUids.get()
+        val pendingCategories = categoryDeletions.pending(sourceCategoriesAsItems = itemsMode)
         val answer = try {
             api.merge(
                 MergeRequest(
-                    backup = backup,
+                    backup = backup.copy(items = withoutDeletedSourceCategories(backup.items, submittedSourceCategories)),
                     cursor = syncPreferences.syncCursor.get(),
                     full = full,
-                    deletedCategories = pendingDeleted,
-                    deletedSourceCategories = pendingDeletedSourceCategories,
+                    deletedCategories = pendingCategories.categoryUids,
+                    deletedSourceCategories = pendingCategories.sourceCategoryUids,
                 ),
             )
         } catch (e: SyncYomiException) {
@@ -162,8 +173,7 @@ class SyncYomiSyncService(
 
         syncPreferences.recordUnappliedMergeAnswer(cursor)
         // Only drop the uids we actually sent; a category deleted during the request stays pending.
-        syncPreferences.forgetDeletedCategories(pendingDeleted)
-        syncPreferences.forgetDeletedSourceCategories(pendingDeletedSourceCategories)
+        categoryDeletions.forget(pendingCategories)
         if (full) {
             syncPreferences.lastFullSync.set(Clock.System.now().toEpochMilliseconds())
         }
@@ -183,22 +193,13 @@ class SyncYomiSyncService(
         )
     }
 
-    /**
-     * Probes the server once per host for protocol v2 support (`GET /api/sync/v2/capabilities`).
-     * 200 means v2, 404 means an old server; anything else is a transient failure and is not cached.
-     */
-    suspend fun supportsV2(): Boolean {
-        val host = syncPreferences.clientHost.get()
-        if (syncPreferences.v2ProbedHost.get() == host) {
-            return syncPreferences.serverSupportsV2.get()
-        }
+    private val capabilityProbe by lazy { CapabilityProbe(syncPreferences, api::capabilities) }
 
-        val supported = api.supportsV2()
-        syncPreferences.v2ProbedHost.set(host)
-        syncPreferences.serverSupportsV2.set(supported)
-        logcat(LogPriority.INFO) { "SyncYomi server supports protocol v2: $supported" }
-        return supported
-    }
+    /**
+     * Whether the server speaks protocol v2 (`GET /api/sync/v2/capabilities`: 200 means v2, 404 an old server;
+     * anything else is a transient failure and is not cached).
+     */
+    suspend fun supportsV2(): Boolean = capabilityProbe.supportsV2()
 
     private suspend fun pullSyncData(): Pair<SyncData?, String> {
         val lastETag = syncPreferences.lastSyncEtag.get()
