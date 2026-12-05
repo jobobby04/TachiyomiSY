@@ -36,14 +36,14 @@ class RecommendsArgsSerializationTest {
     fun `merged recommends args survive a serialization round trip`() {
         val args = RecommendsArgs.MergedSourceMangas(listOf(results))
 
-        json.decodeFromString<RecommendsArgs>(json.encodeToString(args)) shouldBe args
+        json.decodeFromString<RecommendsArgs>(json.encodeToString<RecommendsArgs>(args)) shouldBe args
     }
 
     @Test
     fun `merged browse recommends args survive a serialization round trip`() {
         val args = BrowseRecommendsArgs.MergedSourceMangas(results)
 
-        json.decodeFromString<BrowseRecommendsArgs>(json.encodeToString(args)) shouldBe args
+        json.decodeFromString<BrowseRecommendsArgs>(json.encodeToString<BrowseRecommendsArgs>(args)) shouldBe args
     }
 
     @Test
