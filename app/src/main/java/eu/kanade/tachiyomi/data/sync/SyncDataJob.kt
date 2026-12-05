@@ -10,6 +10,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
@@ -138,6 +139,13 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
             setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_DELAY_MINUTES, TimeUnit.MINUTES)
 
+        internal fun oneTimeRequest(manual: Boolean): OneTimeWorkRequest =
+            OneTimeWorkRequestBuilder<SyncDataJob>()
+                .let { if (manual) it else it.retryWhenConnected() }
+                .addTag(TAG_JOB)
+                .addTag(if (manual) TAG_MANUAL else TAG_AUTO)
+                .build()
+
         suspend fun isRunning(context: Context): Boolean {
             return context.workManager.isRunning(TAG_JOB)
         }
@@ -173,12 +181,7 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
                     return@launch
                 }
                 val tag = if (manual) TAG_MANUAL else TAG_AUTO
-                val request = OneTimeWorkRequestBuilder<SyncDataJob>()
-                    .let { if (manual) it else it.retryWhenConnected() }
-                    .addTag(TAG_JOB)
-                    .addTag(tag)
-                    .build()
-                wm.enqueueUniqueWork(tag, ExistingWorkPolicy.KEEP, request)
+                wm.enqueueUniqueWork(tag, ExistingWorkPolicy.KEEP, oneTimeRequest(manual))
             }
         }
 
