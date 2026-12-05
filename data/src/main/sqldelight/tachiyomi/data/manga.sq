@@ -241,6 +241,7 @@ AND (
 AND id NOT IN (
     SELECT manga_id FROM merged_entry
 )
+RETURNING source_id, remote_url, state_last_modified_at
 -- SY <--
 ;
 

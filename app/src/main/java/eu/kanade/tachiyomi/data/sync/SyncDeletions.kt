@@ -15,6 +15,7 @@ import tachiyomi.domain.manga.repository.MangaRepository
  */
 private const val LOG_TAG = "SyncDeletions"
 
+internal const val TOMBSTONE_MANGA = "manga"
 internal const val TOMBSTONE_CHAPTER = "chapter"
 internal const val TOMBSTONE_CATEGORY = "category"
 

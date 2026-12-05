@@ -121,6 +121,7 @@ class SyncManager(
                     syncPreferences,
                     notifier,
                     protoBuf,
+                    mangaRepository,
                 )
             }
 
