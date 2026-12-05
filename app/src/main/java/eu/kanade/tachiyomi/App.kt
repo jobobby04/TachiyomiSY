@@ -53,6 +53,7 @@ import eu.kanade.tachiyomi.data.coil.MangaKeyer
 import eu.kanade.tachiyomi.data.coil.PagePreviewFetcher
 import eu.kanade.tachiyomi.data.coil.PagePreviewKeyer
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.data.sync.PendingTombstones
 import eu.kanade.tachiyomi.data.sync.SyncDataJob
 import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.network.NetworkHelper
@@ -138,6 +139,8 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     // SY -->
     @Inject private lateinit var syncPreferences: SyncPreferences
+
+    @Inject private lateinit var pendingTombstones: PendingTombstones
 
     @Inject private lateinit var storageManager: StorageManager
     // SY <--
@@ -243,6 +246,7 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         if (!WorkManager.isInitialized()) {
             WorkManager.initialize(this, Configuration.Builder().build())
         }
+        pendingTombstones.dropWhenServerChanges(scope)
         val syncTriggerOpt = syncPreferences.getSyncTriggerOptions()
         if (syncPreferences.isSyncEnabled() && syncTriggerOpt.syncOnAppStart) {
             SyncDataJob.startNow(this@App)

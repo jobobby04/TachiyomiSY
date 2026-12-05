@@ -1,13 +1,17 @@
 package eu.kanade.tachiyomi.data.sync.service
 
 import eu.kanade.domain.sync.SyncPreferences
+import eu.kanade.domain.sync.SyncServer
+import eu.kanade.tachiyomi.data.sync.ITEM_KIND_SOURCE_CATEGORY
 import eu.kanade.tachiyomi.data.sync.PendingMangaDeletion
+import eu.kanade.tachiyomi.data.sync.PendingSourceCategoryDeletion
 import eu.kanade.tachiyomi.data.sync.TOMBSTONE_CHAPTER
 import eu.kanade.tachiyomi.data.sync.TOMBSTONE_HISTORY
 import eu.kanade.tachiyomi.data.sync.TOMBSTONE_MANGA
 import eu.kanade.tachiyomi.data.sync.chapterTombstoneKey
 import eu.kanade.tachiyomi.data.sync.epochMillisToSeconds
 import eu.kanade.tachiyomi.data.sync.mangaTombstoneKey
+import eu.kanade.tachiyomi.data.sync.sourceCategoryItemKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -16,6 +20,7 @@ import logcat.logcat
 import tachiyomi.domain.history.model.PendingHistoryDeletion
 import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.repository.MangaRepository
+import kotlin.time.Clock
 
 /**
  * SY-specific file
@@ -27,15 +32,22 @@ internal class DeletionUpload(
     private val syncPreferences: SyncPreferences,
     private val mangaRepository: MangaRepository,
     private val historyRepository: HistoryRepository,
+    private val server: SyncServer,
+    private val nowSeconds: () -> Long = { Clock.System.now().epochSeconds },
 ) {
 
-    suspend fun submit() {
+    suspend fun submit(sourceCategoriesAsItems: Boolean) {
+        if (!isStillOnServer()) {
+            logcat(LogPriority.DEBUG) { "SyncYomi v2 deletions not sent: the sync server changed" }
+            return
+        }
         val chapters = syncPreferences.pendingDeletedChapterKeys.get()
         val manga = pendingMangaStillGone()
         val history = historyRepository.getPendingHistoryDeletions()
-        if (chapters.isEmpty() && manga.isEmpty() && history.isEmpty()) return
+        val sourceCategories = pendingSourceCategories(sourceCategoriesAsItems)
+        if (chapters.isEmpty() && manga.isEmpty() && history.isEmpty() && sourceCategories.isEmpty()) return
 
-        val items = deletionItems(chapters, manga, history)
+        val items = deletionItems(chapters, manga, history, sourceCategories, nowSeconds())
         val answer = post { api.postDeletions(items) } ?: return
         if (!answer.isSuccessful) {
             logcat(LogPriority.WARN) { "SyncYomi v2 deletions not applied: ${answer.code}" }
@@ -48,9 +60,11 @@ internal class DeletionUpload(
             return
         }
 
+        if (!isStillOnServer()) return
         syncPreferences.forgetDeletedChapters(chapters)
         syncPreferences.forgetDeletedManga(manga)
         historyRepository.clearPendingHistoryDeletion(history.map { it.id })
+        syncPreferences.forgetDeletedSourceCategories(sourceCategories.map { it.uid.toString() })
         logcat(LogPriority.DEBUG) { "SyncYomi v2 deletions applied: ${items.size} items" }
     }
 
@@ -61,6 +75,7 @@ internal class DeletionUpload(
             logcat(LogPriority.WARN) { "SyncYomi v2 legacy chapter deletions not applied: ${answer.code}" }
             return
         }
+        if (!isStillOnServer()) return
         syncPreferences.forgetDeletedChapters(chapters)
         logcat(LogPriority.DEBUG) { "SyncYomi v2 legacy chapter deletions applied: ${chapters.size} keys" }
     }
@@ -72,6 +87,11 @@ internal class DeletionUpload(
         syncPreferences.forgetDeletedManga(readded)
         return gone
     }
+
+    private fun pendingSourceCategories(asItems: Boolean): List<PendingSourceCategoryDeletion> =
+        if (asItems) syncPreferences.pendingSourceCategoryDeletions() else emptyList()
+
+    private fun isStillOnServer() = syncPreferences.syncServer() == server
 
     private suspend fun post(request: suspend () -> HttpAnswer): HttpAnswer? = try {
         request()
@@ -87,6 +107,8 @@ internal fun deletionItems(
     chapters: Collection<String>,
     manga: List<PendingMangaDeletion>,
     history: List<PendingHistoryDeletion>,
+    sourceCategories: Collection<PendingSourceCategoryDeletion> = emptyList(),
+    nowSeconds: Long = 0,
 ): List<DeletionItem> =
     chapters.map { DeletionItem(TOMBSTONE_CHAPTER, it) } +
         manga.map { DeletionItem(TOMBSTONE_MANGA, mangaTombstoneKey(it.manga), it.knownAtSeconds) } +
@@ -96,6 +118,9 @@ internal fun deletionItems(
                 key = chapterTombstoneKey(it.sourceId, it.mangaUrl, it.chapterUrl),
                 actionTimeSeconds = it.removedAtMs.epochMillisToSeconds().takeIf { seconds -> seconds > 0 },
             )
+        } +
+        sourceCategories.map {
+            DeletionItem(ITEM_KIND_SOURCE_CATEGORY, sourceCategoryItemKey(it.uid), it.atSeconds ?: nowSeconds)
         }
 
 @Serializable
