@@ -65,7 +65,6 @@ import exh.recs.RecommendsScreen
 import exh.ui.batchadd.BatchAddScreen
 import exh.ui.metadata.MetadataViewScreen
 import exh.ui.smartsearch.SmartSearchScreen
-import mihon.core.navigation.LocalNavigator
 import mihon.feature.migration.config.MigrationConfigScreen
 import mihon.feature.migration.list.MigrationListScreen
 import mihon.feature.upcoming.UpcomingScreen
