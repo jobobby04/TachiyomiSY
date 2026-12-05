@@ -44,6 +44,24 @@ private val CAPABILITIES_CALL_TIMEOUT = 60.seconds
 private val EVENT_CALL_TIMEOUT = 10.seconds
 private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
+internal data class ServerCapabilities(val v2: Boolean, val items: Boolean)
+
+@Serializable
+private data class CapabilitiesBody(val features: List<String> = emptyList())
+
+private const val FEATURE_ITEMS = "items"
+
+private val capabilitiesJson = Json { ignoreUnknownKeys = true }
+
+private fun features(body: String?): List<String> {
+    if (body.isNullOrBlank()) return emptyList()
+    return try {
+        capabilitiesJson.decodeFromString(CapabilitiesBody.serializer(), body).features
+    } catch (_: IllegalArgumentException) {
+        emptyList()
+    }
+}
+
 internal class SyncYomiException(message: String?, val code: Int? = null) : Exception(message)
 
 internal class MergeRequest(
@@ -92,15 +110,17 @@ internal class SyncYomiApi(
 
     private val extraHeaderPairs = extraHeaders.split(',').trimAll().dropEmpty()
 
-    suspend fun supportsV2(): Boolean {
+    suspend fun supportsV2(): Boolean = capabilities().v2
+
+    suspend fun capabilities(): ServerCapabilities {
         val answer = http.send(
             GET(url = "$host/api/sync/v2/capabilities", headers = baseHeaders().build()),
             CAPABILITIES_CALL_TIMEOUT,
             BODY_LIMIT_BYTES,
         )
         return when {
-            answer.code == HttpStatus.SC_OK -> true
-            answer.code == HttpStatus.SC_NOT_FOUND -> false
+            answer.code == HttpStatus.SC_OK -> ServerCapabilities(v2 = true, items = FEATURE_ITEMS in features(answer.text()))
+            answer.code == HttpStatus.SC_NOT_FOUND -> ServerCapabilities(v2 = false, items = false)
             answer.isRedirect -> throw SyncYomiException(REDIRECT_MESSAGE, answer.code)
             else -> throw SyncYomiException("Failed to probe server capabilities: ${answer.code}", answer.code)
         }

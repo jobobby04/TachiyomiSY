@@ -57,6 +57,11 @@ class SyncPreferences(
         Preference.appStateKey("sync_server_supports_v2"),
         false,
     )
+    val serverSupportsItems: Preference<Boolean> = preferenceStore.getBoolean(
+        Preference.appStateKey("sync_server_supports_items"),
+        false,
+    )
+    val v2ProbedAtMillis: Preference<Long> = preferenceStore.getLong(Preference.appStateKey("sync_v2_probed_at"), 0L)
     val v2ProbedHost: Preference<String> = preferenceStore.getString(Preference.appStateKey("sync_v2_probed_host"), "")
     val pendingDeletedCategoryUids: Preference<Set<String>> = preferenceStore.getStringSet(
         Preference.appStateKey("sync_pending_deleted_category_uids"),
@@ -183,6 +188,9 @@ class SyncPreferences(
     fun syncServers(): Flow<SyncServer> =
         combine(syncService.changes(), clientHost.changes(), clientAPIKey.changes(), ::SyncServer)
             .distinctUntilChanged()
+
+    fun syncsItems(): Boolean =
+        isSyncYomiEnabled() && v2ProbedHost.get() == clientHost.get() && serverSupportsV2.get() && serverSupportsItems.get()
 
     fun historyTombstoneDeliverability(): HistoryTombstoneDeliverability {
         if (!isSyncYomiEnabled()) return HistoryTombstoneDeliverability.UNDELIVERABLE
