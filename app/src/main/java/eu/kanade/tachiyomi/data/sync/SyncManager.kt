@@ -65,6 +65,7 @@ class SyncManager(
     private val notifier: SyncNotifier,
     private val mangaRestorerFactory: MangaRestorer.Factory,
     private val sourceCategoryRepository: SourceCategoryRepository,
+    private val pendingTombstones: PendingTombstones,
 ) {
     private val backupCreator: BackupCreator = backupCreatorFactory.create(false)
     private val mangaRestorer: MangaRestorer = mangaRestorerFactory.create(true)
@@ -145,6 +146,8 @@ class SyncManager(
             notifier.showSyncError(e.message)
             return outcomeOf(e)
         }
+
+        pendingTombstones.dropHistoryNoServerCanReceive()
 
         val databaseManga = if (full) {
             getAllMangaThatNeedsSync()
