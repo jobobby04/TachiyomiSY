@@ -27,6 +27,7 @@ class PendingTombstones(
 
     suspend fun dropAll() {
         syncPreferences.forgetAllDeletions()
+        syncPreferences.resetSyncedItems()
         historyRepository.clearAllPendingHistoryDeletions()
     }
 
