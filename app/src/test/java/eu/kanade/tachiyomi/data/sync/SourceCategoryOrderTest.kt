@@ -22,7 +22,14 @@ class SourceCategoryOrderTest {
         local: List<BackupSourceCategory> = categories,
         stored: SyncedItem? = null,
         now: Long = NOW,
-    ) = sourceCategoryOrderToUpload(local, stored, now, ProtoBuf)
+    ) = sourceCategoryUpload(
+        categories = local,
+        itemsMode = true,
+        enabled = true,
+        stored = listOfNotNull(stored?.let { SOURCE_CATEGORY_ORDER_ID to it }).toMap(),
+        now = now,
+        protoBuf = ProtoBuf,
+    ).sent[SOURCE_CATEGORY_ORDER_ID]
 
     @Test
     fun `the order payload keeps its uids in display order`() {
@@ -104,6 +111,16 @@ class SourceCategoryOrderTest {
         val stored = SyncedItem(version = 3, modifiedAt = 100, content = payload(5))
 
         assertEquals(stored, sent(local = listOf(category(0, 0), category(5, 1)), stored = stored))
+    }
+
+    @Test
+    fun `no order is sent when the option is off or outside items mode`() {
+        val off = sourceCategoryUpload(categories, itemsMode = true, enabled = false, stored = emptyMap(), now = NOW, protoBuf = ProtoBuf)
+        val legacy = sourceCategoryUpload(categories, itemsMode = false, enabled = true, stored = emptyMap(), now = NOW, protoBuf = ProtoBuf)
+
+        assertEquals(emptyList<BackupSyncItem>(), off.items)
+        assertEquals(emptyList<BackupSyncItem>(), legacy.items)
+        assertEquals(emptyMap<ItemId, SyncedItem>(), off.sent)
     }
 
     private companion object {
