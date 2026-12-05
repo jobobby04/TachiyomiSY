@@ -111,4 +111,13 @@ WHERE (source_id, manga_url, chapter_url) IN (
     JOIN manga ON manga.id = chapter.manga_id
     WHERE chapter.id = :chapterId
 );
+
+getPendingHistoryDeletionChapterIdsByMangaId:
+SELECT chapter.id
+FROM chapter
+JOIN manga ON manga.id = chapter.manga_id
+JOIN pending_history_deletion ON pending_history_deletion.source_id = manga.source_id
+AND pending_history_deletion.manga_url = manga.remote_url
+AND pending_history_deletion.chapter_url = chapter.remote_url
+WHERE chapter.manga_id = :mangaId;
 -- SY <--
