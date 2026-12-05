@@ -30,6 +30,7 @@ import eu.kanade.presentation.browse.components.SavedSearchDeleteDialog
 import eu.kanade.presentation.browse.components.SavedSearchRenameDialog
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarTitle
+import eu.kanade.tachiyomi.ui.browse.source.globalsearch.SearchViewModel
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -192,9 +193,8 @@ class SavedSearchesViewModel(
     @AppCoroutineScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
-    private val mutableState = MutableStateFlow(State())
-
-    val state: StateFlow<State> = mutableState
+    val state: StateFlow<State>
+        field = MutableStateFlow(State())
 
     init {
         appScope.launch(Dispatchers.IO) {
@@ -209,16 +209,16 @@ class SavedSearchesViewModel(
                     )
                 }
                 .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.sourceName })
-            mutableState.update { it.copy(sections = sections) }
+            state.update { it.copy(sections = sections) }
         }
     }
 
     fun onRename(search: SavedSearch) {
-        mutableState.update { it.copy(dialog = Dialog.RenameSavedSearch(search.id, search.name)) }
+        state.update { it.copy(dialog = Dialog.RenameSavedSearch(search.id, search.name)) }
     }
 
     fun onDelete(search: SavedSearch) {
-        mutableState.update { it.copy(dialog = Dialog.DeleteSavedSearch(search.id, search.name)) }
+        state.update { it.copy(dialog = Dialog.DeleteSavedSearch(search.id, search.name)) }
     }
 
     fun renameSearch(id: Long, name: String, onToast: (StringResource) -> Unit) {
@@ -226,7 +226,7 @@ class SavedSearchesViewModel(
             val search = getSavedSearchById.awaitOrNull(id) ?: return@launch
             try {
                 updateSavedSearch.await(id, name, search.query, search.filtersJson)
-                mutableState.update { state ->
+                state.update { state ->
                     state.copy(
                         sections = state.sections.map { section ->
                             section.copy(
@@ -237,7 +237,7 @@ class SavedSearchesViewModel(
                         },
                     )
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 withContext(Dispatchers.Main) {
                     onToast(SYMR.strings.save_search_invalid_name)
                 }
@@ -248,7 +248,7 @@ class SavedSearchesViewModel(
     fun deleteSearch(id: Long) {
         appScope.launch {
             deleteSavedSearchById.await(id)
-            mutableState.update { state ->
+            state.update { state ->
                 state.copy(
                     sections = state.sections
                         .map { section ->
@@ -263,7 +263,7 @@ class SavedSearchesViewModel(
     fun reorderSearches(sourceId: Long, orderedIds: List<Long>) {
         appScope.launch {
             reorderSavedSearch.changeOrder(sourceId, orderedIds)
-            mutableState.update { state ->
+            state.update { state ->
                 state.copy(
                     sections = state.sections.map { section ->
                         if (section.sourceId == sourceId) {
@@ -279,7 +279,7 @@ class SavedSearchesViewModel(
     }
 
     fun dismissDialog() {
-        mutableState.update { it.copy(dialog = null) }
+        state.update { it.copy(dialog = null) }
     }
 
     sealed class Dialog {

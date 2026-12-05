@@ -137,9 +137,6 @@ open class SourceFeedViewModel(
                 }
                 .launchIn(viewModelScope + subscriberGate)
         }
-
-        viewModelScope.launch(Dispatchers.IO) {
-        }
     }
 
     fun setFilters(filters: FilterList) {
