@@ -94,6 +94,22 @@ class SyncDeltaTest {
     }
 
     @Test
+    fun `a source category renamed on another device is kept by its uid`() {
+        val local = listOf(SourceCategory(id = 3, name = "Webtoons", order = 0, uid = 7))
+        val listed = listOf(BackupSourceCategory(name = "Manhwa", uid = 7))
+
+        assertEquals(emptyList<SourceCategory>(), sourceCategoriesDeletedRemotely(local, listed))
+    }
+
+    @Test
+    fun `a source category created again on another device is kept by its name`() {
+        val local = listOf(SourceCategory(id = 3, name = "Webtoons", order = 0, uid = 7))
+        val listed = listOf(BackupSourceCategory(name = "Webtoons", uid = 9))
+
+        assertEquals(emptyList<SourceCategory>(), sourceCategoriesDeletedRemotely(local, listed))
+    }
+
+    @Test
     fun `a local source category missing from the listed ones was deleted remotely`() {
         val webtoons = SourceCategory(id = 3, name = "Webtoons", order = 0, uid = 7)
         val scanlators = SourceCategory(id = 4, name = "Scanlators", order = 1, uid = 8)

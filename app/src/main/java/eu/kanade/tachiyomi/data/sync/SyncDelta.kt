@@ -38,7 +38,7 @@ internal fun sourceCategoriesDiffer(local: List<BackupSourceCategory>, remote: L
 
 private fun BackupSourceCategory.syncIdentity() = listOf(uid, name, order, version)
 
-/** A SyncYomi answer leaves the source categories out when none of them changed, so an empty list deletes nothing. */
+/** A SyncYomi v2 answer omits the source categories unless another device changed them, so an empty list deletes nothing. */
 internal fun sourceCategoriesDeletedRemotely(
     local: List<SourceCategory>,
     listed: List<BackupSourceCategory>,
