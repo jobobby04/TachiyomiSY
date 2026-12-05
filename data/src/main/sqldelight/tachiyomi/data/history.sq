@@ -15,6 +15,17 @@ CREATE TABLE history(
 CREATE INDEX history_manga_id_index ON history(manga_id);
 CREATE INDEX history_read_at_index ON history(read_at);
 
+-- SY -->
+CREATE TABLE pending_history_deletion(
+    id INTEGER NOT NULL PRIMARY KEY,
+    source_id INTEGER NOT NULL,
+    manga_url TEXT NOT NULL,
+    chapter_url TEXT NOT NULL,
+    removed_at_ms INTEGER NOT NULL,
+    UNIQUE(source_id, manga_url, chapter_url)
+);
+-- SY <--
+
 getHistoryByMangaId:
 SELECT id, chapter_id, read_at, read_duration
 FROM history
@@ -55,3 +66,49 @@ ON CONFLICT(chapter_id) DO UPDATE SET
 getReadDuration:
 SELECT coalesce(sum(read_duration), 0)
 FROM history;
+
+-- SY -->
+queuePendingHistoryDeletionByHistoryId:
+INSERT OR IGNORE INTO pending_history_deletion(source_id, manga_url, chapter_url, removed_at_ms)
+SELECT manga.source_id, manga.remote_url, chapter.remote_url, :removedAtMs
+FROM history
+JOIN chapter ON chapter.id = history.chapter_id
+JOIN manga ON manga.id = history.manga_id
+WHERE history.id = :historyId;
+
+queuePendingHistoryDeletionByMangaId:
+INSERT OR IGNORE INTO pending_history_deletion(source_id, manga_url, chapter_url, removed_at_ms)
+SELECT manga.source_id, manga.remote_url, chapter.remote_url, :removedAtMs
+FROM history
+JOIN chapter ON chapter.id = history.chapter_id
+JOIN manga ON manga.id = history.manga_id
+WHERE history.manga_id = :mangaId;
+
+queueAllPendingHistoryDeletions:
+INSERT OR IGNORE INTO pending_history_deletion(source_id, manga_url, chapter_url, removed_at_ms)
+SELECT manga.source_id, manga.remote_url, chapter.remote_url, :removedAtMs
+FROM history
+JOIN chapter ON chapter.id = history.chapter_id
+JOIN manga ON manga.id = history.manga_id;
+
+getPendingHistoryDeletions:
+SELECT id, source_id, manga_url, chapter_url, removed_at_ms
+FROM pending_history_deletion
+ORDER BY id;
+
+clearPendingHistoryDeletion:
+DELETE FROM pending_history_deletion
+WHERE id IN :ids;
+
+clearAllPendingHistoryDeletions:
+DELETE FROM pending_history_deletion;
+
+deletePendingHistoryDeletionByChapterId:
+DELETE FROM pending_history_deletion
+WHERE (source_id, manga_url, chapter_url) IN (
+    SELECT manga.source_id, manga.remote_url, chapter.remote_url
+    FROM chapter
+    JOIN manga ON manga.id = chapter.manga_id
+    WHERE chapter.id = :chapterId
+);
+-- SY <--

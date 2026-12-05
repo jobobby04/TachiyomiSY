@@ -10,20 +10,20 @@ class RemoveHistory(
 ) {
 
     suspend fun awaitAll(): Boolean {
-        return repository.deleteAllHistory()
+        return repository.deleteAllHistory(/* SY --> */ removedAtMs = null /* SY <-- */)
     }
 
     suspend fun await(history: HistoryWithRelations) {
-        repository.resetHistory(history.id)
+        repository.resetHistory(history.id, /* SY --> */ removedAtMs = null /* SY <-- */)
     }
 
     suspend fun await(mangaId: Long) {
-        repository.resetHistoryByMangaId(mangaId)
+        repository.resetHistoryByMangaId(mangaId, /* SY --> */ removedAtMs = null /* SY <-- */)
     }
 
     // SY -->
     suspend fun awaitById(historyId: Long) {
-        repository.resetHistory(historyId)
+        repository.resetHistory(historyId, removedAtMs = null)
     }
     // SY <--
 }
