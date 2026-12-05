@@ -19,6 +19,7 @@ import logcat.LogPriority
 import logcat.logcat
 import org.apache.http.HttpStatus
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.i18n.MR
 import kotlin.time.Clock
 
@@ -32,6 +33,7 @@ class SyncYomiSyncService(
     private val notifier: SyncNotifier,
 
     private val protoBuf: ProtoBuf,
+    private val mangaRepository: MangaRepository,
 ) : SyncService(context, json, syncPreferences) {
 
     private val api by lazy {
@@ -46,7 +48,7 @@ class SyncYomiSyncService(
         )
     }
 
-    private val deletionUpload by lazy { DeletionUpload(api, syncPreferences) }
+    private val deletionUpload by lazy { DeletionUpload(api, syncPreferences, mangaRepository) }
 
     @Serializable
     private data class SyncEvent(

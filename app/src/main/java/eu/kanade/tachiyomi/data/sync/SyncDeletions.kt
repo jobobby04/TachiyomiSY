@@ -15,17 +15,23 @@ import tachiyomi.domain.manga.repository.MangaRepository
  */
 private const val LOG_TAG = "SyncDeletions"
 
+internal const val TOMBSTONE_MANGA = "manga"
 internal const val TOMBSTONE_CHAPTER = "chapter"
 internal const val TOMBSTONE_CATEGORY = "category"
+
+internal data class MangaTombstone(val manga: MangaTombstoneKey, val actionTimeSeconds: Long?)
 
 internal data class ChapterTombstone(val chapter: ChapterTombstoneKey, val actionTimeSeconds: Long?)
 
 internal class DeletionPlan(
+    val manga: List<MangaTombstone>,
     val chapters: List<ChapterTombstone>,
     val categories: List<CategoryTombstoneKey>,
     val skippedKinds: Set<String>,
     val unreadable: Int,
-)
+) {
+    val undatedManga: Int get() = manga.count { it.actionTimeSeconds == null }
+}
 
 internal class LocalLibrary(
     val manga: MangaRepository,
@@ -36,6 +42,7 @@ internal class LocalLibrary(
 private val BackupDeletedItem.datedActionTimeSeconds: Long? get() = actionTimeSeconds.takeIf { it > 0 }
 
 internal fun deletionPlan(deletions: List<BackupDeletedItem>): DeletionPlan {
+    val manga = mutableListOf<MangaTombstone>()
     val chapters = mutableListOf<ChapterTombstone>()
     val categories = mutableListOf<CategoryTombstoneKey>()
     val skipped = mutableSetOf<String>()
@@ -43,6 +50,7 @@ internal fun deletionPlan(deletions: List<BackupDeletedItem>): DeletionPlan {
 
     deletions.forEach { item ->
         val read = when (item.kind) {
+            TOMBSTONE_MANGA -> parseMangaTombstoneKey(item.key)?.let { manga += MangaTombstone(it, item.datedActionTimeSeconds) }
             TOMBSTONE_CHAPTER ->
                 parseChapterTombstoneKey(item.key)?.let { chapters += ChapterTombstone(it, item.datedActionTimeSeconds) }
             TOMBSTONE_CATEGORY -> parseCategoryTombstoneKey(item.key)?.let { categories += it }
@@ -54,7 +62,7 @@ internal fun deletionPlan(deletions: List<BackupDeletedItem>): DeletionPlan {
         if (read == null) unreadable++
     }
 
-    return DeletionPlan(chapters, categories, skipped, unreadable)
+    return DeletionPlan(manga, chapters, categories, skipped, unreadable)
 }
 
 private class TombstoneSection(
@@ -66,6 +74,9 @@ private class TombstoneSection(
 
 internal suspend fun applyDeletions(plan: DeletionPlan, library: LocalLibrary, options: SyncSettings) {
     val sections = listOf(
+        TombstoneSection(TOMBSTONE_MANGA, options.libraryEntries, plan.manga.isNotEmpty()) {
+            library.deleteManga(plan.manga)
+        },
         TombstoneSection(TOMBSTONE_CHAPTER, options.chapters, plan.chapters.isNotEmpty()) {
             library.deleteChapters(plan.chapters)
         },
@@ -84,9 +95,19 @@ internal suspend fun applyDeletions(plan: DeletionPlan, library: LocalLibrary, o
     }
 
     logcat(LOG_TAG, LogPriority.DEBUG) {
-        "Applied tombstones $deleted, unreadable ${plan.unreadable}, not applied kinds $skipped"
+        "Applied tombstones $deleted, undated manga ${plan.undatedManga} skipped, " +
+            "unreadable ${plan.unreadable}, not applied kinds $skipped"
     }
 }
+
+private suspend fun LocalLibrary.deleteManga(tombstones: List<MangaTombstone>): Int =
+    tombstones.count { tombstone ->
+        val actionTimeSeconds = tombstone.actionTimeSeconds ?: return@count false
+        val local = manga.getMangaByUrlAndSourceId(tombstone.manga.url, tombstone.manga.sourceId)
+        if (local == null || local.lastModifiedAt.isNotOlderThan(actionTimeSeconds)) return@count false
+        manga.deleteManga(local.id)
+        true
+    }
 
 private suspend fun LocalLibrary.deleteChapters(tombstones: List<ChapterTombstone>): Int {
     val chapterIds = tombstones.mapNotNull { tombstone ->

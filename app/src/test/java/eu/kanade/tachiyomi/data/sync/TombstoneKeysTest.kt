@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.sync
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.manga.model.MangaTombstoneKey
@@ -11,8 +12,20 @@ import tachiyomi.domain.manga.model.MangaTombstoneKey
 class TombstoneKeysTest {
 
     @Test
+    fun `a manga key is the source id and the url`() {
+        assertEquals("9999999999|/e2e/E2E Alpha/01", mangaTombstoneKey(MangaTombstoneKey(9999999999, "/e2e/E2E Alpha/01")))
+    }
+
+    @Test
     fun `a chapter key is its manga key and the chapter url after the unit separator`() {
         assertEquals("7|/m\u001f/c", chapterTombstoneKey(sourceId = 7, mangaUrl = "/m", chapterUrl = "/c"))
+    }
+
+    @Test
+    fun `a manga key parses back to its parts`() {
+        val key = MangaTombstoneKey(3, "/a|b")
+
+        assertEquals(key, parseMangaTombstoneKey(mangaTombstoneKey(key)))
     }
 
     @Test
@@ -46,5 +59,21 @@ class TombstoneKeysTest {
         assertNull(parseCategoryTombstoneKey("other:1"))
         assertNull(parseCategoryTombstoneKey("uid:x"))
         assertNull(parseCategoryTombstoneKey("name:"))
+    }
+
+    @Test
+    fun `a pending manga deletion parses back to its parts`() {
+        val deletion = PendingMangaDeletion(MangaTombstoneKey(1, "/a|b"), knownAtSeconds = 1_700_000_000)
+
+        assertEquals(deletion, PendingMangaDeletion.decode(deletion.encode()))
+    }
+
+    @Test
+    fun `an unreadable pending manga deletion is ignored`() {
+        assertNull(PendingMangaDeletion.decode("garbage"))
+        assertNull(PendingMangaDeletion.decode("x|1|/m"))
+        assertNull(PendingMangaDeletion.decode("5|x|/m"))
+        assertNull(PendingMangaDeletion.decode("5|1|"))
+        assertNotNull(PendingMangaDeletion.decode("5|1|/m"))
     }
 }

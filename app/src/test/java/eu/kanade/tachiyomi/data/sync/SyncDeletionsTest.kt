@@ -27,6 +27,19 @@ class SyncDeletionsTest {
     private val library = LocalLibrary(mangaRepository, chapterRepository, categoryRepository)
 
     @Test
+    fun `manga tombstones keep every later separator in the url`() {
+        val plan = deletionPlan(listOf(item(TOMBSTONE_MANGA, "1|/m"), item(TOMBSTONE_MANGA, "3|/a|b", actionTimeSeconds = 90)))
+
+        assertEquals(
+            listOf(
+                MangaTombstone(MangaTombstoneKey(1, "/m"), actionTimeSeconds = null),
+                MangaTombstone(MangaTombstoneKey(3, "/a|b"), actionTimeSeconds = 90),
+            ),
+            plan.manga,
+        )
+    }
+
+    @Test
     fun `a chapter tombstone names its manga and its chapter url`() {
         val plan = deletionPlan(listOf(item(TOMBSTONE_CHAPTER, "1|/m\u001f/m/ch1")))
 
@@ -47,6 +60,9 @@ class SyncDeletionsTest {
     fun `unreadable keys are counted and never become deletions`() = runTest {
         val plan = deletionPlan(
             listOf(
+                item(TOMBSTONE_MANGA, "no-separator"),
+                item(TOMBSTONE_MANGA, "1|"),
+                item(TOMBSTONE_MANGA, "abc|/m"),
                 item(TOMBSTONE_CHAPTER, "1|/m"),
                 item(TOMBSTONE_CATEGORY, "other:1"),
                 item(TOMBSTONE_CATEGORY, "uid:x"),
@@ -56,12 +72,52 @@ class SyncDeletionsTest {
 
         applyDeletions(plan, library, SyncSettings())
 
-        assertEquals(4, plan.unreadable)
+        assertEquals(7, plan.unreadable)
         coVerify(exactly = 0) {
             mangaRepository.getMangaByUrlAndSourceId(any(), any())
+            mangaRepository.deleteManga(any())
             chapterRepository.removeChaptersWithIds(any())
             categoryRepository.deleteAll(any())
         }
+    }
+
+    @Test
+    fun `a manga tombstone deletes the row and leaves its children to the foreign keys`() = runTest {
+        stubLocalManga()
+
+        applyDeletions(deletionPlan(listOf(item(TOMBSTONE_MANGA, "1|/m", actionTimeSeconds = 100))), library, SyncSettings())
+
+        coVerify(exactly = 1) { mangaRepository.deleteManga(7) }
+        coVerify(exactly = 0) {
+            chapterRepository.removeChaptersWithIds(any())
+        }
+    }
+
+    @Test
+    fun `a manga tombstone older than the local row keeps the row`() = runTest {
+        stubLocalManga(lastModifiedAt = 200)
+
+        applyDeletions(deletionPlan(listOf(item(TOMBSTONE_MANGA, "1|/m", actionTimeSeconds = 100))), library, SyncSettings())
+
+        coVerify(exactly = 0) { mangaRepository.deleteManga(any()) }
+    }
+
+    @Test
+    fun `a manga tombstone from the same second as the local row keeps the row`() = runTest {
+        stubLocalManga(lastModifiedAt = 100)
+
+        applyDeletions(deletionPlan(listOf(item(TOMBSTONE_MANGA, "1|/m", actionTimeSeconds = 100))), library, SyncSettings())
+
+        coVerify(exactly = 0) { mangaRepository.deleteManga(any()) }
+    }
+
+    @Test
+    fun `an undated manga tombstone keeps the local manga`() = runTest {
+        stubLocalManga(lastModifiedAt = 0)
+
+        applyDeletions(deletionPlan(listOf(item(TOMBSTONE_MANGA, "1|/m"))), library, SyncSettings())
+
+        coVerify(exactly = 0) { mangaRepository.deleteManga(any()) }
     }
 
     @Test
@@ -72,6 +128,9 @@ class SyncDeletionsTest {
         applyDeletions(deletionPlan(listOf(item(TOMBSTONE_CHAPTER, "1|/m\u001f/m/ch1"))), library, SyncSettings())
 
         coVerify(exactly = 1) { chapterRepository.removeChaptersWithIds(listOf(42L)) }
+        coVerify(exactly = 0) {
+            mangaRepository.deleteManga(any())
+        }
     }
 
     @Test
@@ -150,6 +209,7 @@ class SyncDeletionsTest {
         coEvery { categoryRepository.getAll() } returns emptyList()
         val plan = deletionPlan(
             listOf(
+                item(TOMBSTONE_MANGA, "1|/unknown", actionTimeSeconds = 100),
                 item(TOMBSTONE_CHAPTER, "1|/unknown\u001f/unknown/ch"),
                 item(TOMBSTONE_CATEGORY, "uid:404"),
             ),
@@ -158,6 +218,7 @@ class SyncDeletionsTest {
         applyDeletions(plan, library, SyncSettings())
 
         coVerify(exactly = 0) {
+            mangaRepository.deleteManga(any())
             chapterRepository.removeChaptersWithIds(any())
             categoryRepository.deleteAll(any())
         }
@@ -171,10 +232,24 @@ class SyncDeletionsTest {
 
         coVerify(exactly = 0) {
             mangaRepository.getMangaByUrlAndSourceId(any(), any())
+            mangaRepository.deleteManga(any())
             chapterRepository.removeChaptersWithIds(any())
             categoryRepository.getAll()
             categoryRepository.deleteAll(any())
         }
+    }
+
+    @Test
+    fun `manga are not deleted when library sync is off`() = runTest {
+        stubLocalManga()
+
+        applyDeletions(
+            deletionPlan(listOf(item(TOMBSTONE_MANGA, "1|/m", actionTimeSeconds = 100))),
+            library,
+            SyncSettings(libraryEntries = false),
+        )
+
+        coVerify(exactly = 0) { mangaRepository.deleteManga(any()) }
     }
 
     @Test

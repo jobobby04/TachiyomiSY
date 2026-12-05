@@ -4,12 +4,14 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.domain.sync.models.SyncSettings
+import eu.kanade.tachiyomi.data.sync.PendingMangaDeletion
 import eu.kanade.tachiyomi.data.sync.SyncManager
 import eu.kanade.tachiyomi.data.sync.models.SyncTriggerOptions
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
+import tachiyomi.domain.manga.model.RemovedManga
 import java.util.UUID
 
 /**
@@ -53,6 +55,10 @@ class SyncPreferences(
     )
     val pendingDeletedChapterKeys: Preference<Set<String>> = preferenceStore.getStringSet(
         Preference.appStateKey("sync_pending_deleted_chapter_keys"),
+        emptySet(),
+    )
+    val pendingDeletedManga: Preference<Set<String>> = preferenceStore.getStringSet(
+        Preference.appStateKey("sync_pending_deleted_manga"),
         emptySet(),
     )
     private val tombstoneMutex = Mutex()
@@ -128,6 +134,28 @@ class SyncPreferences(
         val pending = pendingDeletedChapterKeys.get()
         val remaining = pending - keys.toSet()
         if (remaining.size != pending.size) pendingDeletedChapterKeys.set(remaining)
+    }
+
+    internal fun pendingMangaDeletions(): List<PendingMangaDeletion> =
+        pendingDeletedManga.get().mapNotNull(PendingMangaDeletion::decode)
+
+    internal suspend fun rememberDeletedManga(removed: Collection<RemovedManga>) {
+        if (!isSyncYomiEnabled() || !getSyncSettings().libraryEntries) return
+        val remembered = removed
+            .filter { it.lastModifiedAtSeconds > 0 }
+            .map { PendingMangaDeletion(it.key, knownAtSeconds = it.lastModifiedAtSeconds) }
+        if (remembered.isEmpty()) return
+        val rememberedKeys = remembered.mapTo(mutableSetOf()) { it.manga }
+        tombstoneMutex.withLock {
+            val kept = pendingMangaDeletions().filterNot { it.manga in rememberedKeys }
+            pendingDeletedManga.set((kept + remembered).mapTo(mutableSetOf(), PendingMangaDeletion::encode))
+        }
+    }
+
+    internal suspend fun forgetDeletedManga(deletions: Collection<PendingMangaDeletion>) = tombstoneMutex.withLock {
+        val pending = pendingDeletedManga.get()
+        val remaining = pending - deletions.mapTo(mutableSetOf(), PendingMangaDeletion::encode)
+        if (remaining.size != pending.size) pendingDeletedManga.set(remaining)
     }
 
     fun getSyncSettings(): SyncSettings {

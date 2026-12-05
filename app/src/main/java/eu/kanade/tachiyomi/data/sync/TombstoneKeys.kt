@@ -14,9 +14,29 @@ internal data class ChapterTombstoneKey(val manga: MangaTombstoneKey, val chapte
 
 internal data class CategoryTombstoneKey(val uid: Long? = null, val name: String? = null)
 
+internal data class PendingMangaDeletion(val manga: MangaTombstoneKey, val knownAtSeconds: Long) {
+
+    fun encode(): String = "$knownAtSeconds$MANGA_KEY_SEPARATOR${mangaTombstoneKey(manga)}"
+
+    companion object {
+        fun decode(encoded: String): PendingMangaDeletion? {
+            val separator = encoded.indexOf(MANGA_KEY_SEPARATOR)
+            if (separator < 0) return null
+            return PendingMangaDeletion(
+                manga = parseMangaTombstoneKey(encoded.substring(separator + 1)) ?: return null,
+                knownAtSeconds = encoded.substring(0, separator).toLongOrNull() ?: return null,
+            )
+        }
+    }
+}
+
+/** Must match the SyncYomi server's manga key byte for byte, or the server tombstones nothing. */
+internal fun mangaTombstoneKey(manga: MangaTombstoneKey): String =
+    "${manga.sourceId}$MANGA_KEY_SEPARATOR${manga.url}"
+
 /** Must match the SyncYomi server's chapter key byte for byte, or the server tombstones nothing. */
 internal fun chapterTombstoneKey(sourceId: Long, mangaUrl: String, chapterUrl: String): String =
-    "$sourceId$MANGA_KEY_SEPARATOR$mangaUrl$CHAPTER_KEY_SEPARATOR$chapterUrl"
+    mangaTombstoneKey(MangaTombstoneKey(sourceId, mangaUrl)) + CHAPTER_KEY_SEPARATOR + chapterUrl
 
 internal fun parseMangaTombstoneKey(key: String): MangaTombstoneKey? {
     val separator = key.indexOf(MANGA_KEY_SEPARATOR)
