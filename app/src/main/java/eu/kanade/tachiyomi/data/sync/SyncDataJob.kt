@@ -3,14 +3,19 @@ package eu.kanade.tachiyomi.data.sync
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkQuery
+import androidx.work.WorkRequest
 import androidx.work.WorkerParameters
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.sync.SyncPreferences
@@ -22,6 +27,7 @@ import eu.kanade.tachiyomi.util.system.isOnline
 import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.setForegroundSafely
 import eu.kanade.tachiyomi.util.system.workManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -77,7 +83,8 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
     override suspend fun doWork(): Result {
         graph.inject(this)
 
-        if (tags.contains(TAG_AUTO)) {
+        val automatic = tags.contains(TAG_AUTO)
+        if (automatic) {
             if (!context.isOnline()) {
                 return Result.retry()
             }
@@ -90,20 +97,25 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
         setForegroundSafely()
 
         return try {
-            SyncManager(context, mangaRepository, chapterRepository, historyRepository, categoryRepository, syncRepository, syncPreferences, json, protoBuf, getCategories, backupCreatorFactory, notifier, mangaRestorerFactory, sourceCategoryRepository).syncData()
-            Result.success()
+            val outcome = SyncManager(context, mangaRepository, chapterRepository, historyRepository, categoryRepository, syncRepository, syncPreferences, json, protoBuf, getCategories, backupCreatorFactory, notifier, mangaRestorerFactory, sourceCategoryRepository).syncData()
+            resultOf(outcome, automatic)
         } catch (e: OutOfMemoryError) {
             logcat(LogPriority.ERROR, e)
             notifier.showSyncError("Not enough memory to sync this library")
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
             notifier.showSyncError(e.message)
-            Result.success() // try again next time
+            Result.success()
         } finally {
             context.cancelNotification(Notifications.ID_RESTORE_PROGRESS)
         }
     }
+
+    private fun resultOf(outcome: SyncOutcome, automatic: Boolean): Result =
+        if (shouldRetrySync(outcome, automatic, runAttemptCount)) Result.retry() else Result.success()
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
         return ForegroundInfo(
@@ -121,6 +133,18 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
         const val TAG_JOB = "SyncDataJob"
         private const val TAG_AUTO = "$TAG_JOB:auto"
         const val TAG_MANUAL = "$TAG_JOB:manual"
+        private const val BACKOFF_DELAY_MINUTES = 1L
+
+        private fun <B : WorkRequest.Builder<B, *>> B.retryWhenConnected(): B =
+            setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_DELAY_MINUTES, TimeUnit.MINUTES)
+
+        internal fun oneTimeRequest(manual: Boolean): OneTimeWorkRequest =
+            OneTimeWorkRequestBuilder<SyncDataJob>()
+                .let { if (manual) it else it.retryWhenConnected() }
+                .addTag(TAG_JOB)
+                .addTag(if (manual) TAG_MANUAL else TAG_AUTO)
+                .build()
 
         suspend fun isRunning(context: Context): Boolean {
             return context.workManager.isRunning(TAG_JOB)
@@ -137,6 +161,7 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
                     10,
                     TimeUnit.MINUTES,
                 )
+                    .retryWhenConnected()
                     .addTag(TAG_JOB)
                     .addTag(TAG_AUTO)
                     .build()
@@ -156,11 +181,7 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
                     return@launch
                 }
                 val tag = if (manual) TAG_MANUAL else TAG_AUTO
-                val request = OneTimeWorkRequestBuilder<SyncDataJob>()
-                    .addTag(TAG_JOB)
-                    .addTag(tag)
-                    .build()
-                wm.enqueueUniqueWork(tag, ExistingWorkPolicy.KEEP, request)
+                wm.enqueueUniqueWork(tag, ExistingWorkPolicy.KEEP, oneTimeRequest(manual))
             }
         }
 

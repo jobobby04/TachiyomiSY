@@ -39,6 +39,7 @@ data class SyncResult(
     val changed: Boolean,
     val protocolV2: Boolean,
     val fullRequested: Boolean = false,
+    val failure: Throwable? = null,
 )
 
 abstract class SyncService(
