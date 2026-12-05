@@ -37,7 +37,7 @@ class DeletionUploadTest {
     fun `nothing is sent when nothing is pending`() = runTest {
         val server = FakeSyncServer()
 
-        upload(server).submit()
+        upload(server).submit(sourceCategoriesAsItems = false)
 
         assertEquals(0, server.requests.size)
     }
@@ -49,7 +49,7 @@ class DeletionUploadTest {
         queueHistory(removedAtMs = 1_700_000_100_123)
         val server = FakeSyncServer(reply(200, CURRENT_SERVER_ANSWER))
 
-        upload(server).submit()
+        upload(server).submit(sourceCategoriesAsItems = false)
 
         assertEquals(
             """{"items":[{"kind":"chapter","key":"1|/m\u001f/m/ch1"},""" +
@@ -67,7 +67,7 @@ class DeletionUploadTest {
         queueHistory()
         val server = FakeSyncServer(reply(200, CURRENT_SERVER_ANSWER))
 
-        upload(server).submit()
+        upload(server).submit(sourceCategoriesAsItems = false)
 
         assertEquals(emptySet<String>(), preferences.pendingDeletedChapterKeys.get())
     }
@@ -79,7 +79,7 @@ class DeletionUploadTest {
         queueHistory()
         val server = FakeSyncServer(reply(200, CURRENT_SERVER_ANSWER))
 
-        upload(server).submit()
+        upload(server).submit(sourceCategoriesAsItems = false)
 
         assertEquals(emptyList<PendingMangaDeletion>(), preferences.pendingMangaDeletions())
     }
@@ -91,7 +91,7 @@ class DeletionUploadTest {
         queueHistory(id = 5)
         val server = FakeSyncServer(reply(200, CURRENT_SERVER_ANSWER))
 
-        upload(server).submit()
+        upload(server).submit(sourceCategoriesAsItems = false)
 
         coVerify(exactly = 1) { historyRepository.clearPendingHistoryDeletion(listOf(5L)) }
     }
@@ -101,7 +101,7 @@ class DeletionUploadTest {
         queueChapter()
         val server = FakeSyncServer(reply(200, OLDER_SERVER_ANSWER), reply(200, OLDER_SERVER_ANSWER))
 
-        upload(server).submit()
+        upload(server).submit(sourceCategoriesAsItems = false)
 
         assertEquals("""{"deletedChapters":["1|/m\u001f/m/ch1"]}""", server.bodies.last().decodeToString())
     }
@@ -111,7 +111,7 @@ class DeletionUploadTest {
         queueChapter()
         val server = FakeSyncServer(reply(200, OLDER_SERVER_ANSWER), reply(200, OLDER_SERVER_ANSWER))
 
-        upload(server).submit()
+        upload(server).submit(sourceCategoriesAsItems = false)
 
         assertEquals(emptySet<String>(), preferences.pendingDeletedChapterKeys.get())
     }
@@ -122,7 +122,7 @@ class DeletionUploadTest {
         queueManga()
         val server = FakeSyncServer(reply(200, OLDER_SERVER_ANSWER), reply(200, OLDER_SERVER_ANSWER))
 
-        upload(server).submit()
+        upload(server).submit(sourceCategoriesAsItems = false)
 
         assertEquals(1, preferences.pendingMangaDeletions().size)
     }
@@ -133,7 +133,7 @@ class DeletionUploadTest {
         queueHistory()
         val server = FakeSyncServer(reply(200, OLDER_SERVER_ANSWER), reply(200, OLDER_SERVER_ANSWER))
 
-        upload(server).submit()
+        upload(server).submit(sourceCategoriesAsItems = false)
 
         coVerify(exactly = 0) { historyRepository.clearPendingHistoryDeletion(any()) }
     }
@@ -143,7 +143,7 @@ class DeletionUploadTest {
         queueChapter()
         val server = FakeSyncServer(reply(200, OLDER_SERVER_ANSWER), reply(404))
 
-        upload(server).submit()
+        upload(server).submit(sourceCategoriesAsItems = false)
 
         assertEquals(setOf(CHAPTER_KEY), preferences.pendingDeletedChapterKeys.get())
     }
@@ -153,7 +153,7 @@ class DeletionUploadTest {
         queueManga()
         val server = FakeSyncServer(reply(200, OLDER_SERVER_ANSWER))
 
-        upload(server).submit()
+        upload(server).submit(sourceCategoriesAsItems = false)
 
         assertEquals(1, server.requests.size)
     }
@@ -165,7 +165,7 @@ class DeletionUploadTest {
         queueHistory()
         val server = FakeSyncServer(reply(404))
 
-        upload(server).submit()
+        upload(server).submit(sourceCategoriesAsItems = false)
 
         assertEquals(1, server.requests.size)
         assertEquals(setOf(CHAPTER_KEY), preferences.pendingDeletedChapterKeys.get())
@@ -179,7 +179,7 @@ class DeletionUploadTest {
         queueManga()
         val server = FakeSyncServer(drop())
 
-        upload(server).submit()
+        upload(server).submit(sourceCategoriesAsItems = false)
 
         assertEquals(setOf(CHAPTER_KEY), preferences.pendingDeletedChapterKeys.get())
         assertEquals(1, preferences.pendingMangaDeletions().size)
@@ -191,7 +191,7 @@ class DeletionUploadTest {
         coEvery { mangaRepository.getMangaByUrlAndSourceId("/gone", 1) } returns Manga.create().copy(id = 9)
         val server = FakeSyncServer()
 
-        upload(server).submit()
+        upload(server).submit(sourceCategoriesAsItems = false)
 
         assertEquals(0, server.requests.size)
         assertEquals(emptyList<PendingMangaDeletion>(), preferences.pendingMangaDeletions())
@@ -206,7 +206,7 @@ class DeletionUploadTest {
         val upload = upload(server)
         preferences.clientHost.set("https://other.example")
 
-        upload.submit()
+        upload.submit(sourceCategoriesAsItems = false)
 
         assertEquals(0, server.requests.size)
     }
@@ -224,7 +224,7 @@ class DeletionUploadTest {
             },
         )
 
-        upload(server).submit()
+        upload(server).submit(sourceCategoriesAsItems = false)
 
         assertEquals(setOf(CHAPTER_KEY), preferences.pendingDeletedChapterKeys.get())
         assertEquals(1, preferences.pendingMangaDeletions().size)
@@ -243,12 +243,123 @@ class DeletionUploadTest {
             },
         )
 
-        upload(server).submit()
+        upload(server).submit(sourceCategoriesAsItems = false)
 
         assertEquals(setOf(CHAPTER_KEY), preferences.pendingDeletedChapterKeys.get())
     }
 
-    private fun upload(server: FakeSyncServer) = DeletionUpload(
+    @Test
+    fun `in items mode the pending source categories go out as items next to the other kinds`() = runTest {
+        syncItems()
+        queueChapter()
+        preferences.rememberDeletedSourceCategory(7, atSeconds = 1_700_000_100)
+        val server = FakeSyncServer(reply(200, """{"acknowledged":2,"applied":2}"""))
+
+        upload(server).submit(sourceCategoriesAsItems = true)
+
+        assertEquals(
+            """{"items":[{"kind":"chapter","key":"1|/m\u001f/m/ch1"},{"kind":"sy.source_category","key":"uid:7","at":1700000100}]}""",
+            server.bodies.single().decodeToString(),
+        )
+    }
+
+    @Test
+    fun `a source category the server applied is forgotten`() = runTest {
+        syncItems()
+        preferences.rememberDeletedSourceCategory(7)
+        val server = FakeSyncServer(reply(200, """{"acknowledged":1,"applied":1}"""))
+
+        upload(server).submit(sourceCategoriesAsItems = true)
+
+        assertEquals(emptySet<String>(), preferences.pendingSourceCategoryUids())
+    }
+
+    @Test
+    fun `a source category the server did not apply stays queued`() = runTest {
+        syncItems()
+        preferences.rememberDeletedSourceCategory(7)
+        val server = FakeSyncServer(reply(200, OLDER_SERVER_ANSWER))
+
+        upload(server).submit(sourceCategoriesAsItems = true)
+
+        assertEquals(setOf("7"), preferences.pendingSourceCategoryUids())
+    }
+
+    @Test
+    fun `a refused request keeps the source categories queued`() = runTest {
+        syncItems()
+        preferences.rememberDeletedSourceCategory(7)
+        val server = FakeSyncServer(reply(503))
+
+        upload(server).submit(sourceCategoriesAsItems = true)
+
+        assertEquals(setOf("7"), preferences.pendingSourceCategoryUids())
+    }
+
+    @Test
+    fun `a server switched during the request keeps the source categories`() = runTest {
+        syncItems()
+        preferences.rememberDeletedSourceCategory(7)
+        val answering = reply(200, """{"acknowledged":1,"applied":1}""")
+        val server = FakeSyncServer(
+            { request ->
+                preferences.clientHost.set("https://other.example")
+                answering(request)
+            },
+        )
+
+        upload(server).submit(sourceCategoriesAsItems = true)
+
+        assertEquals(setOf("7"), preferences.pendingSourceCategoryUids())
+    }
+
+    @Test
+    fun `outside items mode the source categories are not sent here`() = runTest {
+        preferences.rememberDeletedSourceCategory(7)
+        val server = FakeSyncServer()
+
+        upload(server).submit(sourceCategoriesAsItems = false)
+
+        assertEquals(0, server.requests.size)
+        assertEquals(setOf("7"), preferences.pendingSourceCategoryUids())
+    }
+
+    @Test
+    fun `a source category queued before deletions had a time is sent with the current time`() = runTest {
+        syncItems()
+        preferences.pendingDeletedSourceCategoryUids.set(setOf("7"))
+        val server = FakeSyncServer(reply(200, """{"acknowledged":1,"applied":1}"""))
+
+        upload(server, nowSeconds = 1_700_000_500).submit(sourceCategoriesAsItems = true)
+
+        assertEquals(
+            """{"items":[{"kind":"sy.source_category","key":"uid:7","at":1700000500}]}""",
+            server.bodies.single().decodeToString(),
+        )
+        assertEquals(emptySet<String>(), preferences.pendingSourceCategoryUids())
+    }
+
+    @Test
+    fun `a twin loser is sent with the time it was last modified`() = runTest {
+        syncItems()
+        preferences.rememberDeletedSourceCategory(9, atSeconds = 1_700_000_042)
+        val server = FakeSyncServer(reply(200, """{"acknowledged":1,"applied":1}"""))
+
+        upload(server).submit(sourceCategoriesAsItems = true)
+
+        assertEquals(
+            """{"items":[{"kind":"sy.source_category","key":"uid:9","at":1700000042}]}""",
+            server.bodies.single().decodeToString(),
+        )
+    }
+
+    private fun syncItems() {
+        preferences.v2ProbedHost.set(preferences.clientHost.get())
+        preferences.serverSupportsV2.set(true)
+        preferences.serverSupportsItems.set(true)
+    }
+
+    private fun upload(server: FakeSyncServer, nowSeconds: Long = 1_700_000_000) = DeletionUpload(
         api = SyncYomiApi(
             http = RetryingHttp(server.client, delays = emptyList()),
             host = "http://sync.example",
@@ -262,6 +373,7 @@ class DeletionUploadTest {
         mangaRepository = mangaRepository,
         historyRepository = historyRepository,
         server = preferences.syncServer(),
+        nowSeconds = { nowSeconds },
     )
 
     private suspend fun queueChapter() = preferences.rememberDeletedChapters(listOf(CHAPTER_KEY))

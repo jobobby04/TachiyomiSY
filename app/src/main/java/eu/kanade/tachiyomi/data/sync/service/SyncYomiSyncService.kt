@@ -143,9 +143,9 @@ class SyncYomiSyncService(
     private suspend fun doSyncV2(syncData: SyncData, full: Boolean): SyncResult {
         val backup = syncData.backup ?: return SyncResult(null, changed = false, protocolV2 = true)
 
-        deletionUpload.submit()
+        deletionUpload.submit(sourceCategoriesAsItems = syncPreferences.syncsItems())
 
-        val pendingCategories = categoryDeletions.pending()
+        val pendingCategories = categoryDeletions.pending(sourceCategoriesAsItems = syncPreferences.syncsItems())
         val answer = try {
             api.merge(
                 MergeRequest(

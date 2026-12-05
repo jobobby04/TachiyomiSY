@@ -6,6 +6,7 @@ import dev.zacsweers.metro.SingleIn
 import eu.kanade.domain.sync.models.SyncSettings
 import eu.kanade.tachiyomi.data.sync.ItemId
 import eu.kanade.tachiyomi.data.sync.PendingMangaDeletion
+import eu.kanade.tachiyomi.data.sync.PendingSourceCategoryDeletion
 import eu.kanade.tachiyomi.data.sync.SyncManager
 import eu.kanade.tachiyomi.data.sync.SyncedItem
 import eu.kanade.tachiyomi.data.sync.decodeSyncedItems
@@ -20,6 +21,7 @@ import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.manga.model.RemovedManga
 import java.util.UUID
+import kotlin.time.Clock
 
 /**
  * SY-specific file
@@ -125,18 +127,30 @@ class SyncPreferences(
         pendingDeletedCategoryUids.set(pendingDeletedCategoryUids.get() - uids.toSet())
     }
 
+    internal fun pendingSourceCategoryDeletions(): List<PendingSourceCategoryDeletion> =
+        pendingDeletedSourceCategoryUids.get().mapNotNull(PendingSourceCategoryDeletion::decode)
+
+    fun pendingSourceCategoryUids(): Set<String> =
+        pendingSourceCategoryDeletions().mapTo(mutableSetOf()) { it.uid.toString() }
+
     /**
      * Remembers a deleted source category so the next SyncYomi v2 request can send it as a tombstone.
      */
-    suspend fun rememberDeletedSourceCategory(uid: Long) {
-        if (uid == 0L || !isSyncYomiEnabled()) return
+    suspend fun rememberDeletedSourceCategory(uid: Long, atSeconds: Long? = null) {
+        if (uid == 0L || !isSyncYomiEnabled() || !getSyncSettings().sourceCategories) return
+        val deletion = PendingSourceCategoryDeletion(uid, atSeconds?.takeIf { it > 0 } ?: Clock.System.now().epochSeconds)
         tombstoneMutex.withLock {
-            pendingDeletedSourceCategoryUids.set(pendingDeletedSourceCategoryUids.get() + uid.toString())
+            val kept = pendingSourceCategoryDeletions().filterNot { it.uid == uid }
+            pendingDeletedSourceCategoryUids.set((kept + deletion).mapTo(mutableSetOf(), PendingSourceCategoryDeletion::encode))
         }
     }
 
     suspend fun forgetDeletedSourceCategories(uids: Collection<String>) = tombstoneMutex.withLock {
-        pendingDeletedSourceCategoryUids.set(pendingDeletedSourceCategoryUids.get() - uids.toSet())
+        val forgotten = uids.toSet()
+        val remaining = pendingDeletedSourceCategoryUids.get()
+            .filterNot { PendingSourceCategoryDeletion.decode(it)?.uid?.toString() in forgotten }
+            .toSet()
+        pendingDeletedSourceCategoryUids.set(remaining)
     }
 
     suspend fun rememberDeletedChapters(keys: Collection<String>) {
