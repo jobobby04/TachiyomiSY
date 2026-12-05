@@ -657,6 +657,7 @@ data object SettingsDataScreen : SearchableSettings {
     @Composable
     private fun getSelfHostPreferences(syncPreferences: SyncPreferences): List<Preference> {
         val scope = rememberCoroutineScope()
+        val extraHeadersEnabled by syncPreferences.clientExtraHeadersEnabled.collectAsState()
 
         val qrScanLauncher = rememberLauncherForActivityResult(ScanContract()) {
             if (it.contents != null && it.contents.isNotEmpty()) {
@@ -714,6 +715,16 @@ data object SettingsDataScreen : SearchableSettings {
                     },
                 )
             },
+            Preference.PreferenceItem.SwitchPreference(
+                preference = syncPreferences.clientExtraHeadersEnabled,
+                title = stringResource(SYMR.strings.pref_sync_use_extra_headers),
+            ),
+            Preference.PreferenceItem.EditTextPreference(
+                title = stringResource(SYMR.strings.pref_sync_extra_headers),
+                subtitle = stringResource(SYMR.strings.pref_sync_extra_headers_summ),
+                preference = syncPreferences.clientExtraHeaders,
+                visible = extraHeadersEnabled,
+            ),
         )
     }
 
