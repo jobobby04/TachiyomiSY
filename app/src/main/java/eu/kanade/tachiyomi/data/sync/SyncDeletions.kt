@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.sync
 
 import eu.kanade.domain.sync.models.SyncSettings
 import eu.kanade.tachiyomi.data.backup.models.BackupDeletedItem
+import kotlinx.coroutines.flow.first
 import logcat.LogPriority
 import logcat.logcat
 import tachiyomi.domain.category.model.Category
@@ -10,6 +11,7 @@ import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.model.MangaTombstoneKey
 import tachiyomi.domain.manga.repository.MangaRepository
+import tachiyomi.domain.source.repository.SourceCategoryRepository
 import kotlin.time.Instant
 
 /**
@@ -31,6 +33,7 @@ internal class DeletionPlan(
     val chapters: List<ChapterTombstone>,
     val history: List<ChapterTombstone>,
     val categories: List<CategoryTombstoneKey>,
+    val sourceCategories: List<Long>,
     val skippedKinds: Set<String>,
     val unreadable: Int,
 ) {
@@ -42,6 +45,7 @@ internal class LocalLibrary(
     val chapters: ChapterRepository,
     val history: HistoryRepository,
     val categories: CategoryRepository,
+    val sourceCategories: SourceCategoryRepository,
 )
 
 private val BackupDeletedItem.datedActionTimeSeconds: Long? get() = actionTimeSeconds.takeIf { it > 0 }
@@ -51,6 +55,7 @@ internal fun deletionPlan(deletions: List<BackupDeletedItem>): DeletionPlan {
     val chapters = mutableListOf<ChapterTombstone>()
     val history = mutableListOf<ChapterTombstone>()
     val categories = mutableListOf<CategoryTombstoneKey>()
+    val sourceCategories = mutableListOf<Long>()
     val skipped = mutableSetOf<String>()
     var unreadable = 0
 
@@ -62,6 +67,8 @@ internal fun deletionPlan(deletions: List<BackupDeletedItem>): DeletionPlan {
             TOMBSTONE_HISTORY ->
                 parseChapterTombstoneKey(item.key)?.let { history += ChapterTombstone(it, item.datedActionTimeSeconds) }
             TOMBSTONE_CATEGORY -> parseCategoryTombstoneKey(item.key)?.let { categories += it }
+            ITEM_KIND_SOURCE_CATEGORY ->
+                parseSourceCategoryItemKey(item.key)?.let { sourceCategories += it }
             else -> {
                 skipped += item.kind
                 return@forEach
@@ -70,7 +77,7 @@ internal fun deletionPlan(deletions: List<BackupDeletedItem>): DeletionPlan {
         if (read == null) unreadable++
     }
 
-    return DeletionPlan(manga, chapters, history, categories, skipped, unreadable)
+    return DeletionPlan(manga, chapters, history, categories, sourceCategories, skipped, unreadable)
 }
 
 private class TombstoneSection(
@@ -93,6 +100,9 @@ internal suspend fun applyDeletions(plan: DeletionPlan, library: LocalLibrary, o
         },
         TombstoneSection(TOMBSTONE_CATEGORY, options.categories, plan.categories.isNotEmpty()) {
             library.deleteCategories(plan.categories)
+        },
+        TombstoneSection(ITEM_KIND_SOURCE_CATEGORY, options.sourceCategories, plan.sourceCategories.isNotEmpty()) {
+            library.deleteSourceCategories(plan.sourceCategories)
         },
     )
     val skipped = plan.skippedKinds.toMutableSet()
@@ -146,6 +156,14 @@ private suspend fun LocalLibrary.deleteCategories(tombstones: List<CategoryTombs
         .map { it.id }
         .distinct()
     if (categoryIds.isNotEmpty()) categories.deleteAll(categoryIds)
+    return categoryIds.size
+}
+
+private suspend fun LocalLibrary.deleteSourceCategories(uids: List<Long>): Int {
+    if (uids.isEmpty()) return 0
+    val wanted = uids.toSet()
+    val categoryIds = sourceCategories.getCategoriesAsFlow().first().filter { it.uid in wanted }.map { it.id }
+    if (categoryIds.isNotEmpty()) sourceCategories.deleteAll(categoryIds)
     return categoryIds.size
 }
 
