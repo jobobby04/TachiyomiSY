@@ -30,6 +30,22 @@ internal data class PendingMangaDeletion(val manga: MangaTombstoneKey, val known
     }
 }
 
+internal data class PendingSourceCategoryDeletion(val uid: Long, val atSeconds: Long?) {
+
+    fun encode(): String = if (atSeconds == null) "$uid" else "$uid$MANGA_KEY_SEPARATOR$atSeconds"
+
+    companion object {
+        fun decode(encoded: String): PendingSourceCategoryDeletion? {
+            val parts = encoded.split(MANGA_KEY_SEPARATOR)
+            if (parts.size > 2) return null
+            return PendingSourceCategoryDeletion(
+                uid = parts[0].toLongOrNull() ?: return null,
+                atSeconds = parts.getOrNull(1)?.let { it.toLongOrNull() ?: return null },
+            )
+        }
+    }
+}
+
 /** Must match the SyncYomi server's manga key byte for byte, or the server tombstones nothing. */
 internal fun mangaTombstoneKey(manga: MangaTombstoneKey): String =
     "${manga.sourceId}$MANGA_KEY_SEPARATOR${manga.url}"

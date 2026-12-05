@@ -167,6 +167,34 @@ class SyncYomiApiTest {
     }
 
     @Test
+    fun `the features of the capabilities are read`() = runTest {
+        val server = FakeSyncServer(reply(200, """{"version":2,"features":["parts","items"],"other":{"x":1}}"""))
+
+        assertEquals(ServerCapabilities(v2 = true, items = true), api(server).capabilities())
+    }
+
+    @Test
+    fun `a server without the items feature does not support items`() = runTest {
+        val server = FakeSyncServer(
+            reply(200, """{"features":["parts"]}"""),
+            reply(200, """{"version":2}"""),
+            reply(200, "{}"),
+            reply(200, ""),
+            reply(200, "not json"),
+        )
+        val api = api(server)
+
+        repeat(5) { assertEquals(ServerCapabilities(v2 = true, items = false), api.capabilities()) }
+    }
+
+    @Test
+    fun `an old server has neither v2 nor items`() = runTest {
+        val server = FakeSyncServer(reply(404))
+
+        assertEquals(ServerCapabilities(v2 = false, items = false), api(server).capabilities())
+    }
+
+    @Test
     fun `the capabilities are read again after a server error`() = runTest {
         val server = FakeSyncServer(reply(502), reply(200, "{}"))
 
