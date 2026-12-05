@@ -4,6 +4,8 @@ import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.domain.sync.SyncServer
 import io.mockk.coVerify
 import io.mockk.mockk
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
@@ -12,6 +14,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
 import tachiyomi.core.common.preference.InMemoryPreferenceStore.InMemoryPreference
+import tachiyomi.core.common.preference.Preference
+import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.model.MangaTombstoneKey
 import tachiyomi.domain.manga.model.RemovedManga
@@ -153,15 +157,36 @@ class PendingTombstonesTest {
     private fun pendingTombstones(preferences: SyncPreferences) = PendingTombstones(preferences, historyRepository)
 
     private fun syncPreferences(syncService: Int = 1, probedHost: String = SERVER.host) = SyncPreferences(
-        InMemoryPreferenceStore(
-            sequenceOf(
-                InMemoryPreference("sync_service", syncService, 0),
-                InMemoryPreference("sync_client_host", SERVER.host, SERVER.host),
-                InMemoryPreference("__APP_STATE_sync_v2_probed_host", probedHost, ""),
-                InMemoryPreference("__APP_STATE_sync_server_supports_v2", true, false),
+        ObservablePreferenceStore(
+            InMemoryPreferenceStore(
+                sequenceOf(
+                    InMemoryPreference("sync_service", syncService, 0),
+                    InMemoryPreference("sync_client_host", SERVER.host, SERVER.host),
+                    InMemoryPreference("__APP_STATE_sync_v2_probed_host", probedHost, ""),
+                    InMemoryPreference("__APP_STATE_sync_server_supports_v2", true, false),
+                ),
             ),
         ),
     )
+
+    private class ObservablePreferenceStore(private val store: PreferenceStore) : PreferenceStore by store {
+        override fun getString(key: String, defaultValue: String): Preference<String> =
+            ObservablePreference(store.getString(key, defaultValue))
+
+        override fun getInt(key: String, defaultValue: Int): Preference<Int> =
+            ObservablePreference(store.getInt(key, defaultValue))
+    }
+
+    private class ObservablePreference<T>(private val preference: Preference<T>) : Preference<T> by preference {
+        private val values = MutableStateFlow(preference.get())
+
+        override fun set(value: T) {
+            preference.set(value)
+            values.value = value
+        }
+
+        override fun changes(): Flow<T> = values
+    }
 
     private suspend fun queueEverything(preferences: SyncPreferences) {
         preferences.rememberDeletedChapters(listOf(CHAPTER_KEY))
