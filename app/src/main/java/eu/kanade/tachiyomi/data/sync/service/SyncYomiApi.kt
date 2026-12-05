@@ -32,6 +32,14 @@ internal const val INVALID_HEADER_MESSAGE =
 internal const val INVALID_EXTRA_HEADER_MESSAGE =
     "An extra sync header is not a valid \"Name: value\" pair. Check the extra headers in the sync settings."
 
+internal fun clientHeaderMessage(name: String) =
+    "The extra sync header \"$name\" is one the app sends itself. " +
+        "Remove it from the extra headers in the sync settings."
+
+/** Headers the client sets itself; an extra header with one of these names would be sent twice. */
+private val CLIENT_HEADER_NAMES = setOf("X-API-Token", "X-Device-ID", "X-Device-Name", "Content-Encoding")
+private const val CLIENT_HEADER_PREFIX = "X-Sync-"
+
 private val CAPABILITIES_CALL_TIMEOUT = 60.seconds
 private val EVENT_CALL_TIMEOUT = 10.seconds
 private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
@@ -198,6 +206,9 @@ internal class SyncYomiApi(
             if (separator <= 0) throw SyncYomiException(INVALID_EXTRA_HEADER_MESSAGE)
             val name = pair.substring(0, separator).trim()
             val value = pair.substring(separator + 1).trim()
+            val isClientHeader = CLIENT_HEADER_NAMES.any { it.equals(name, ignoreCase = true) } ||
+                name.startsWith(CLIENT_HEADER_PREFIX, ignoreCase = true)
+            if (isClientHeader) throw SyncYomiException(clientHeaderMessage(name))
             try {
                 headers.add(name, value)
             } catch (_: IllegalArgumentException) {
