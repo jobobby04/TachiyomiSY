@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.sync.SyncNotifier
 import eu.kanade.tachiyomi.data.sync.fullSyncDue
 import eu.kanade.tachiyomi.data.sync.recordUnappliedMergeAnswer
+import eu.kanade.tachiyomi.data.sync.withoutDeletedSourceCategories
 import eu.kanade.tachiyomi.util.system.isPreviewBuildType
 import exh.syDebugVersion
 import kotlinx.coroutines.CancellationException
@@ -83,14 +84,14 @@ class SyncYomiSyncService(
         SYNC_CANCELLED,
     }
 
-    override suspend fun doSync(syncData: SyncData, full: Boolean): SyncResult {
+    override suspend fun doSync(syncData: SyncData, full: Boolean, itemsMode: Boolean): SyncResult {
         reportSyncEvent(SyncEventStatus.SYNC_STARTED)
 
         var v2 = false
         try {
             v2 = supportsV2()
             return if (v2) {
-                doSyncV2(syncData, full)
+                doSyncV2(syncData, full, itemsMode)
             } else {
                 doSyncV1(syncData)
             }
@@ -146,16 +147,21 @@ class SyncYomiSyncService(
      * Protocol v2: the server merges. We upload what changed since the last successful sync (or the whole
      * library when [full]) and restore whatever the server says we are missing. No local merge.
      */
-    private suspend fun doSyncV2(syncData: SyncData, full: Boolean): SyncResult {
+    private suspend fun doSyncV2(syncData: SyncData, full: Boolean, itemsMode: Boolean): SyncResult {
         val backup = syncData.backup ?: return SyncResult(null, changed = false, protocolV2 = true)
 
-        deletionUpload.submit(sourceCategoriesAsItems = syncPreferences.syncsItems())
+        val submittedSourceCategories = if (itemsMode) {
+            syncPreferences.pendingSourceCategoryDeletions().mapTo(mutableSetOf()) { it.uid }
+        } else {
+            emptySet()
+        }
+        deletionUpload.submit(sourceCategoriesAsItems = itemsMode)
 
-        val pendingCategories = categoryDeletions.pending(sourceCategoriesAsItems = syncPreferences.syncsItems())
+        val pendingCategories = categoryDeletions.pending(sourceCategoriesAsItems = itemsMode)
         val answer = try {
             api.merge(
                 MergeRequest(
-                    backup = backup,
+                    backup = backup.copy(items = withoutDeletedSourceCategories(backup.items, submittedSourceCategories)),
                     cursor = syncPreferences.syncCursor.get(),
                     full = full,
                     deletedCategories = pendingCategories.categoryUids,
