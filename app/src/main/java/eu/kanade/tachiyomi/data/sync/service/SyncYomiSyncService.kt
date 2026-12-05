@@ -187,22 +187,13 @@ class SyncYomiSyncService(
         )
     }
 
-    /**
-     * Probes the server once per host for protocol v2 support (`GET /api/sync/v2/capabilities`).
-     * 200 means v2, 404 means an old server; anything else is a transient failure and is not cached.
-     */
-    suspend fun supportsV2(): Boolean {
-        val host = syncPreferences.clientHost.get()
-        if (syncPreferences.v2ProbedHost.get() == host) {
-            return syncPreferences.serverSupportsV2.get()
-        }
+    private val capabilityProbe by lazy { CapabilityProbe(syncPreferences, api::capabilities) }
 
-        val supported = api.supportsV2()
-        syncPreferences.v2ProbedHost.set(host)
-        syncPreferences.serverSupportsV2.set(supported)
-        logcat(LogPriority.INFO) { "SyncYomi server supports protocol v2: $supported" }
-        return supported
-    }
+    /**
+     * Whether the server speaks protocol v2 (`GET /api/sync/v2/capabilities`: 200 means v2, 404 an old server;
+     * anything else is a transient failure and is not cached).
+     */
+    suspend fun supportsV2(): Boolean = capabilityProbe.supportsV2()
 
     private suspend fun pullSyncData(): Pair<SyncData?, String> {
         val lastETag = syncPreferences.lastSyncEtag.get()
