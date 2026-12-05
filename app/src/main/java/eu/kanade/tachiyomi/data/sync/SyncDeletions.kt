@@ -7,6 +7,7 @@ import logcat.logcat
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.category.repository.CategoryRepository
 import tachiyomi.domain.chapter.repository.ChapterRepository
+import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.model.MangaTombstoneKey
 import tachiyomi.domain.manga.repository.MangaRepository
 import kotlin.time.Instant
@@ -28,6 +29,7 @@ internal data class ChapterTombstone(val chapter: ChapterTombstoneKey, val actio
 internal class DeletionPlan(
     val manga: List<MangaTombstone>,
     val chapters: List<ChapterTombstone>,
+    val history: List<ChapterTombstone>,
     val categories: List<CategoryTombstoneKey>,
     val skippedKinds: Set<String>,
     val unreadable: Int,
@@ -38,6 +40,7 @@ internal class DeletionPlan(
 internal class LocalLibrary(
     val manga: MangaRepository,
     val chapters: ChapterRepository,
+    val history: HistoryRepository,
     val categories: CategoryRepository,
 )
 
@@ -46,6 +49,7 @@ private val BackupDeletedItem.datedActionTimeSeconds: Long? get() = actionTimeSe
 internal fun deletionPlan(deletions: List<BackupDeletedItem>): DeletionPlan {
     val manga = mutableListOf<MangaTombstone>()
     val chapters = mutableListOf<ChapterTombstone>()
+    val history = mutableListOf<ChapterTombstone>()
     val categories = mutableListOf<CategoryTombstoneKey>()
     val skipped = mutableSetOf<String>()
     var unreadable = 0
@@ -55,6 +59,8 @@ internal fun deletionPlan(deletions: List<BackupDeletedItem>): DeletionPlan {
             TOMBSTONE_MANGA -> parseMangaTombstoneKey(item.key)?.let { manga += MangaTombstone(it, item.datedActionTimeSeconds) }
             TOMBSTONE_CHAPTER ->
                 parseChapterTombstoneKey(item.key)?.let { chapters += ChapterTombstone(it, item.datedActionTimeSeconds) }
+            TOMBSTONE_HISTORY ->
+                parseChapterTombstoneKey(item.key)?.let { history += ChapterTombstone(it, item.datedActionTimeSeconds) }
             TOMBSTONE_CATEGORY -> parseCategoryTombstoneKey(item.key)?.let { categories += it }
             else -> {
                 skipped += item.kind
@@ -64,7 +70,7 @@ internal fun deletionPlan(deletions: List<BackupDeletedItem>): DeletionPlan {
         if (read == null) unreadable++
     }
 
-    return DeletionPlan(manga, chapters, categories, skipped, unreadable)
+    return DeletionPlan(manga, chapters, history, categories, skipped, unreadable)
 }
 
 private class TombstoneSection(
@@ -81,6 +87,9 @@ internal suspend fun applyDeletions(plan: DeletionPlan, library: LocalLibrary, o
         },
         TombstoneSection(TOMBSTONE_CHAPTER, options.chapters, plan.chapters.isNotEmpty()) {
             library.deleteChapters(plan.chapters)
+        },
+        TombstoneSection(TOMBSTONE_HISTORY, options.history, plan.history.isNotEmpty()) {
+            library.deleteHistory(plan.history)
         },
         TombstoneSection(TOMBSTONE_CATEGORY, options.categories, plan.categories.isNotEmpty()) {
             library.deleteCategories(plan.categories)
@@ -117,6 +126,16 @@ private suspend fun LocalLibrary.deleteChapters(tombstones: List<ChapterTombston
     }
     if (chapterIds.isNotEmpty()) chapters.removeChaptersWithIds(chapterIds)
     return chapterIds.size
+}
+
+private suspend fun LocalLibrary.deleteHistory(tombstones: List<ChapterTombstone>): Int {
+    val chapterIdsByActionTime = tombstones
+        .mapNotNull { tombstone -> localChapter(tombstone.chapter)?.let { it.id to tombstone.actionTimeSeconds } }
+        .groupBy({ (_, actionTimeSeconds) -> actionTimeSeconds }, { (chapterId, _) -> chapterId })
+    chapterIdsByActionTime.forEach { (actionTimeSeconds, chapterIds) ->
+        history.deleteHistory(chapterIds, actionTimeSeconds)
+    }
+    return chapterIdsByActionTime.values.sumOf { it.size }
 }
 
 private suspend fun LocalLibrary.deleteCategories(tombstones: List<CategoryTombstoneKey>): Int {

@@ -68,6 +68,11 @@ SELECT coalesce(sum(read_duration), 0)
 FROM history;
 
 -- SY -->
+deleteHistoryByChapterIds:
+DELETE FROM history
+WHERE chapter_id IN :chapterIds
+AND (:actionTimeSeconds IS NULL OR coalesce(read_at, 0) / 1000 <= :actionTimeSeconds);
+
 queuePendingHistoryDeletionByHistoryId:
 INSERT OR IGNORE INTO pending_history_deletion(source_id, manga_url, chapter_url, removed_at_ms)
 SELECT manga.source_id, manga.remote_url, chapter.remote_url, :removedAtMs

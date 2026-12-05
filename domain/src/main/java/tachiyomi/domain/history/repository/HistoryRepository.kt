@@ -50,5 +50,7 @@ interface HistoryRepository {
     suspend fun clearPendingHistoryDeletion(ids: Collection<Long>)
 
     suspend fun clearAllPendingHistoryDeletions()
+
+    suspend fun deleteHistory(chapterIds: Collection<Long>, actionTimeSeconds: Long?)
     // SY <--
 }

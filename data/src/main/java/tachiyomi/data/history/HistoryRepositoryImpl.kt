@@ -128,6 +128,10 @@ class HistoryRepositoryImpl(
         partialUpdate(*historyUpdate.toTypedArray())
     }
 
+    override suspend fun deleteHistory(chapterIds: Collection<Long>, actionTimeSeconds: Long?) {
+        database.historyQueries.deleteHistoryByChapterIds(chapterIds = chapterIds, actionTimeSeconds = actionTimeSeconds)
+    }
+
     override suspend fun getPendingHistoryDeletions(): List<PendingHistoryDeletion> {
         return database.historyQueries
             .getPendingHistoryDeletions { id, sourceId, mangaUrl, chapterUrl, removedAtMs ->
