@@ -76,4 +76,25 @@ class TombstoneKeysTest {
         assertNull(PendingMangaDeletion.decode("5|1|"))
         assertNotNull(PendingMangaDeletion.decode("5|1|/m"))
     }
+
+    @Test
+    fun `a pending source category deletion keeps its time through encoding`() {
+        val deletion = PendingSourceCategoryDeletion(uid = 7, atSeconds = 1_700_000_000)
+
+        assertEquals("7|1700000000", deletion.encode())
+        assertEquals(deletion, PendingSourceCategoryDeletion.decode(deletion.encode()))
+    }
+
+    @Test
+    fun `a pending source category deletion stored before it had a time reads without one`() {
+        assertEquals(PendingSourceCategoryDeletion(uid = 7, atSeconds = null), PendingSourceCategoryDeletion.decode("7"))
+        assertEquals("7", PendingSourceCategoryDeletion(uid = 7, atSeconds = null).encode())
+    }
+
+    @Test
+    fun `a pending source category deletion that is not a uid does not decode`() {
+        assertNull(PendingSourceCategoryDeletion.decode("x|1"))
+        assertNull(PendingSourceCategoryDeletion.decode(""))
+        assertNull(PendingSourceCategoryDeletion.decode("7|1|2"))
+    }
 }
