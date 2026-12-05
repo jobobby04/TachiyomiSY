@@ -7,6 +7,9 @@ import eu.kanade.domain.sync.models.SyncSettings
 import eu.kanade.tachiyomi.data.sync.PendingMangaDeletion
 import eu.kanade.tachiyomi.data.sync.SyncManager
 import eu.kanade.tachiyomi.data.sync.models.SyncTriggerOptions
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import tachiyomi.core.common.preference.Preference
@@ -158,6 +161,19 @@ class SyncPreferences(
         if (remaining.size != pending.size) pendingDeletedManga.set(remaining)
     }
 
+    suspend fun forgetAllDeletions() = tombstoneMutex.withLock {
+        pendingDeletedCategoryUids.set(emptySet())
+        pendingDeletedSourceCategoryUids.set(emptySet())
+        pendingDeletedChapterKeys.set(emptySet())
+        pendingDeletedManga.set(emptySet())
+    }
+
+    fun syncServer(): SyncServer = SyncServer(syncService.get(), clientHost.get(), clientAPIKey.get())
+
+    fun syncServers(): Flow<SyncServer> =
+        combine(syncService.changes(), clientHost.changes(), clientAPIKey.changes(), ::SyncServer)
+            .distinctUntilChanged()
+
     fun historyTombstoneDeliverability(): HistoryTombstoneDeliverability {
         if (!isSyncYomiEnabled()) return HistoryTombstoneDeliverability.UNDELIVERABLE
         if (!getSyncSettings().history) return HistoryTombstoneDeliverability.UNDELIVERABLE
@@ -228,4 +244,8 @@ class SyncPreferences(
         preferenceStore.getBoolean("sync_on_app_resume", false)
             .set(syncTriggerOptions.syncOnAppResume)
     }
+}
+
+data class SyncServer(val service: Int, val host: String, val apiKey: String) {
+    override fun toString() = "SyncServer(service=$service, host=$host)"
 }

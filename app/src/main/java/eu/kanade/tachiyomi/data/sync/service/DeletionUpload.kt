@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.sync.service
 
 import eu.kanade.domain.sync.SyncPreferences
+import eu.kanade.domain.sync.SyncServer
 import eu.kanade.tachiyomi.data.sync.PendingMangaDeletion
 import eu.kanade.tachiyomi.data.sync.TOMBSTONE_CHAPTER
 import eu.kanade.tachiyomi.data.sync.TOMBSTONE_HISTORY
@@ -27,9 +28,14 @@ internal class DeletionUpload(
     private val syncPreferences: SyncPreferences,
     private val mangaRepository: MangaRepository,
     private val historyRepository: HistoryRepository,
+    private val server: SyncServer,
 ) {
 
     suspend fun submit() {
+        if (!isStillOnServer()) {
+            logcat(LogPriority.DEBUG) { "SyncYomi v2 deletions not sent: the sync server changed" }
+            return
+        }
         val chapters = syncPreferences.pendingDeletedChapterKeys.get()
         val manga = pendingMangaStillGone()
         val history = historyRepository.getPendingHistoryDeletions()
@@ -48,6 +54,7 @@ internal class DeletionUpload(
             return
         }
 
+        if (!isStillOnServer()) return
         syncPreferences.forgetDeletedChapters(chapters)
         syncPreferences.forgetDeletedManga(manga)
         historyRepository.clearPendingHistoryDeletion(history.map { it.id })
@@ -61,6 +68,7 @@ internal class DeletionUpload(
             logcat(LogPriority.WARN) { "SyncYomi v2 legacy chapter deletions not applied: ${answer.code}" }
             return
         }
+        if (!isStillOnServer()) return
         syncPreferences.forgetDeletedChapters(chapters)
         logcat(LogPriority.DEBUG) { "SyncYomi v2 legacy chapter deletions applied: ${chapters.size} keys" }
     }
@@ -72,6 +80,8 @@ internal class DeletionUpload(
         syncPreferences.forgetDeletedManga(readded)
         return gone
     }
+
+    private fun isStillOnServer() = syncPreferences.syncServer() == server
 
     private suspend fun post(request: suspend () -> HttpAnswer): HttpAnswer? = try {
         request()
