@@ -14,8 +14,14 @@ import java.net.SocketTimeoutException
 class SyncOutcomeTest {
 
     @Test
-    fun `no failure is a completed sync`() {
-        assertEquals(SyncOutcome.COMPLETED, outcomeOf(null))
+    fun `a failed sync with no recorded cause is not worth retrying`() {
+        assertEquals(SyncOutcome.FAILED, outcomeOfFailedSync(null))
+    }
+
+    @Test
+    fun `a failed sync is judged by its recorded cause`() {
+        assertEquals(SyncOutcome.RETRYABLE, outcomeOfFailedSync(IOException("reset")))
+        assertEquals(SyncOutcome.FAILED, outcomeOfFailedSync(SyncYomiException("bad", code = 400)))
     }
 
     @Test

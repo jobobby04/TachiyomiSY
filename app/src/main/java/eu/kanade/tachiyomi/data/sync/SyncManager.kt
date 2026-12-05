@@ -178,7 +178,7 @@ class SyncManager(
         if (remoteBackup == null) {
             logcat(LogPriority.DEBUG) { "Skip restore due to network issues" }
             // should we call showSyncError?
-            return outcomeOf(result.failure)
+            return outcomeOfFailedSync(result.failure)
         }
 
         val nothingNew = remoteBackup === syncData.backup || (result.protocolV2 && !result.changed)

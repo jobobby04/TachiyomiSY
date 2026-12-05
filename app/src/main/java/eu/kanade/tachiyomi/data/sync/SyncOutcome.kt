@@ -1,7 +1,6 @@
 package eu.kanade.tachiyomi.data.sync
 
-import eu.kanade.tachiyomi.data.sync.service.causedByOutOfMemory
-import java.io.IOException
+import eu.kanade.tachiyomi.data.sync.service.isTransientNetworkFailure
 
 /**
  * SY-specific file
@@ -14,11 +13,10 @@ enum class SyncOutcome {
     FAILED,
 }
 
-internal fun outcomeOf(failure: Throwable?): SyncOutcome = when {
-    failure == null -> SyncOutcome.COMPLETED
-    failure is IOException && !failure.causedByOutOfMemory() -> SyncOutcome.RETRYABLE
-    else -> SyncOutcome.FAILED
-}
+internal fun outcomeOf(failure: Throwable): SyncOutcome =
+    if (failure.isTransientNetworkFailure()) SyncOutcome.RETRYABLE else SyncOutcome.FAILED
+
+internal fun outcomeOfFailedSync(failure: Throwable?): SyncOutcome = failure?.let(::outcomeOf) ?: SyncOutcome.FAILED
 
 internal fun shouldRetrySync(outcome: SyncOutcome, automatic: Boolean, runAttemptCount: Int): Boolean =
     outcome == SyncOutcome.RETRYABLE && automatic && runAttemptCount < AUTOMATIC_SYNC_RETRIES
