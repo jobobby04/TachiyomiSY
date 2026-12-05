@@ -56,4 +56,16 @@
         <item quantity="one">%1$d minuto ang nakalipas</item>
         <item quantity="other">%1$d na minuto ang nakalipas</item>
     </plurals>
+    <plurals name="num_favorites">
+        <item quantity="one">%1$s na paborito</item>
+        <item quantity="other">%1$s na mga paborito</item>
+    </plurals>
+    <plurals name="num_views">
+        <item quantity="one">%1$s na view</item>
+        <item quantity="other">%1$s na mga view</item>
+    </plurals>
+    <plurals name="rec_selected_entries">
+        <item quantity="one">Para sa %d napiling entry</item>
+        <item quantity="other">Para sa %d napiling mga entry</item>
+    </plurals>
 </resources>

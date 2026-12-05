@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cleanup_done">
+        <item quantity="one">পরিষ্কার সম্পন্ন হয়েছে। %dটি ফোল্ডার সরানো হয়েছে</item>
+        <item quantity="other">পরিষ্কার সম্পন্ন হয়েছে। %dটি ফোল্ডার সরানো হয়েছে</item>
+    </plurals>
+    <plurals name="num_lock_times">
+        <item quantity="one">%dটি লকের সময়</item>
+        <item quantity="other">%dটি লকের সময়</item>
+    </plurals>
+    <plurals name="eh_retry_toast">
+        <item quantity="zero">Retrying 0 failed pages…</item>
+        <item quantity="one">ব্যর্থ %1$dটি পৃষ্ঠা আবার চেষ্টা করা হচ্ছে…</item>
+        <item quantity="other">ব্যর্থ %1$dটি পৃষ্ঠা আবার চেষ্টা করা হচ্ছে…</item>
+    </plurals>
+    <plurals name="pref_tag_sorting_desc">
+        <item quantity="zero">No tags in sorting list. This adds a option in the library to sort by a priority based tag list, which means entries will be sorted in a way to prioritise the ones with the tags you want</item>
+        <item quantity="one">সাজানোর তালিকায় %1$dটি ট্যাগ আছে। এটি লাইব্রেরিতে অগ্রাধিকারভিত্তিক ট্যাগ তালিকা অনুযায়ী সাজানোর একটি অপশন যোগ করে, অর্থাৎ আপনার পছন্দের ট্যাগযুক্ত এন্ট্রিগুলো আগে দেখানোর মতো করে সাজানো হবে</item>
+        <item quantity="other">সাজানোর তালিকায় %1$dটি ট্যাগ আছে। এটি লাইব্রেরিতে অগ্রাধিকারভিত্তিক ট্যাগ তালিকা অনুযায়ী সাজানোর একটি অপশন যোগ করে, অর্থাৎ আপনার পছন্দের ট্যাগযুক্ত এন্ট্রিগুলো আগে দেখানোর মতো করে সাজানো হবে</item>
+    </plurals>
+    <plurals name="num_pages">
+        <item quantity="one">%1$dটি পৃষ্ঠা</item>
+        <item quantity="other">%1$dটি পৃষ্ঠা</item>
+    </plurals>
+    <plurals name="num_favorites">
+        <item quantity="one">%1$s জনের পছন্দ</item>
+        <item quantity="other">%1$s জনের পছন্দ</item>
+    </plurals>
+    <plurals name="num_views">
+        <item quantity="one">%1$s বার দেখা হয়েছে</item>
+        <item quantity="other">%1$s বার দেখা হয়েছে</item>
+    </plurals>
+    <plurals name="browse_language_and_pages">
+        <item quantity="one">%2$s, %1$dটি পৃষ্ঠা</item>
+        <item quantity="other">%2$s, %1$dটি পৃষ্ঠা</item>
+    </plurals>
+    <plurals name="humanize_year">
+        <item quantity="one">%1$d বছর আগে</item>
+        <item quantity="other">%1$d বছর আগে</item>
+    </plurals>
+    <plurals name="humanize_month">
+        <item quantity="one">%1$d মাস আগে</item>
+        <item quantity="other">%1$d মাস আগে</item>
+    </plurals>
+    <plurals name="humanize_week">
+        <item quantity="one">%1$d সপ্তাহ আগে</item>
+        <item quantity="other">%1$d সপ্তাহ আগে</item>
+    </plurals>
+    <plurals name="humanize_day">
+        <item quantity="one">%1$d দিন আগে</item>
+        <item quantity="other">%1$d দিন আগে</item>
+    </plurals>
+    <plurals name="humanize_hour">
+        <item quantity="one">%1$d ঘণ্টা আগে</item>
+        <item quantity="other">%1$d ঘণ্টা আগে</item>
+    </plurals>
+    <plurals name="humanize_minute">
+        <item quantity="one">%1$d মিনিট আগে</item>
+        <item quantity="other">%1$d মিনিট আগে</item>
+    </plurals>
+    <plurals name="humanize_second">
+        <item quantity="one">%1$d সেকেন্ড আগে</item>
+        <item quantity="other">%1$d সেকেন্ড আগে</item>
+    </plurals>
+    <plurals name="row_count">
+        <item quantity="one">%dটি সারি</item>
+        <item quantity="other">%dটি সারি</item>
+    </plurals>
+    <plurals name="rec_selected_entries">
+        <item quantity="one">নির্বাচিত %dটি এন্ট্রির জন্য</item>
+        <item quantity="other">নির্বাচিত %dটি এন্ট্রির জন্য</item>
+    </plurals>
+</resources>
