@@ -25,13 +25,13 @@ class SyncPreferences(
     val clientHost: Preference<String> = preferenceStore.getString("sync_client_host", "https://sync.tachiyomi.org")
     val clientAPIKey: Preference<String> = preferenceStore.getString("sync_client_api_key", "")
 
-    /** Extra headers for a proxy in front of the server; private so they never land in a backup. */
+    /** Extra headers for a proxy in front of the server; app state so they never land in a backup or a sync. */
     val clientExtraHeadersEnabled: Preference<Boolean> = preferenceStore.getBoolean(
-        Preference.privateKey("sync_client_extra_headers_enabled"),
+        Preference.appStateKey("sync_client_extra_headers_enabled"),
         false,
     )
     val clientExtraHeaders: Preference<String> = preferenceStore.getString(
-        Preference.privateKey("sync_client_extra_headers"),
+        Preference.appStateKey("sync_client_extra_headers"),
         "",
     )
     val lastSyncTimestamp: Preference<Long> = preferenceStore.getLong(Preference.appStateKey("last_sync_timestamp"), 0L)
