@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupSourceCategory
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.source.model.SourceCategory
 
 /**
  * SY-specific file
@@ -36,6 +37,17 @@ internal fun sourceCategoriesDiffer(local: List<BackupSourceCategory>, remote: L
     local.map { it.syncIdentity() }.toSet() != remote.map { it.syncIdentity() }.toSet()
 
 private fun BackupSourceCategory.syncIdentity() = listOf(uid, name, order, version)
+
+/** A SyncYomi v2 answer omits the source categories unless another device changed them, so an empty list deletes nothing. */
+internal fun sourceCategoriesDeletedRemotely(
+    local: List<SourceCategory>,
+    listed: List<BackupSourceCategory>,
+): List<SourceCategory> {
+    if (listed.isEmpty()) return emptyList()
+    val listedUids = listed.map { it.uid }.toSet()
+    val listedNames = listed.map { it.name }.toSet()
+    return local.filter { it.uid !in listedUids && it.name !in listedNames }
+}
 
 internal fun extensionStoresDiffer(local: List<BackupExtensionStore>, remote: List<BackupExtensionStore>): Boolean =
     local.map { it.syncIdentity() }.toSet() != remote.map { it.syncIdentity() }.toSet()

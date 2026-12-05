@@ -283,12 +283,10 @@ class SyncManager(
         }
 
         if (syncOptions.sourceCategories) {
-            val mergedSourceCategoryUids = newSyncData.backupSourceCategories.map { it.uid }.toSet()
-            val mergedSourceCategoryNames = newSyncData.backupSourceCategories.map { it.name }.toSet()
-            val localSourceCategories = sourceCategoryRepository.getCategoriesAsFlow().first()
-            val sourceCategoriesToDelete = localSourceCategories.filter {
-                it.uid !in mergedSourceCategoryUids && it.name !in mergedSourceCategoryNames
-            }
+            val sourceCategoriesToDelete = sourceCategoriesDeletedRemotely(
+                local = sourceCategoryRepository.getCategoriesAsFlow().first(),
+                listed = newSyncData.backupSourceCategories,
+            )
             if (sourceCategoriesToDelete.isNotEmpty()) {
                 sourceCategoryRepository.deleteAll(sourceCategoriesToDelete.map { it.id })
                 sourceCategoriesToDelete.forEach { syncPreferences.rememberDeletedSourceCategory(it.uid) }
