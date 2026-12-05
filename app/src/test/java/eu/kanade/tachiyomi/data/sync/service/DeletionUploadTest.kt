@@ -197,6 +197,57 @@ class DeletionUploadTest {
         assertEquals(emptyList<PendingMangaDeletion>(), preferences.pendingMangaDeletions())
     }
 
+    @Test
+    fun `nothing is sent to a server the sync did not start on`() = runTest {
+        queueChapter()
+        queueManga()
+        queueHistory()
+        val server = FakeSyncServer()
+        val upload = upload(server)
+        preferences.clientHost.set("https://other.example")
+
+        upload.submit()
+
+        assertEquals(0, server.requests.size)
+    }
+
+    @Test
+    fun `a server switched during the request keeps the new queues`() = runTest {
+        queueChapter()
+        queueManga()
+        queueHistory()
+        val answering = reply(200, CURRENT_SERVER_ANSWER)
+        val server = FakeSyncServer(
+            { request ->
+                preferences.clientHost.set("https://other.example")
+                answering(request)
+            },
+        )
+
+        upload(server).submit()
+
+        assertEquals(setOf(CHAPTER_KEY), preferences.pendingDeletedChapterKeys.get())
+        assertEquals(1, preferences.pendingMangaDeletions().size)
+        coVerify(exactly = 0) { historyRepository.clearPendingHistoryDeletion(any()) }
+    }
+
+    @Test
+    fun `a server switched during the legacy chapter request keeps the chapters`() = runTest {
+        queueChapter()
+        val answering = reply(200, OLDER_SERVER_ANSWER)
+        val server = FakeSyncServer(
+            reply(200, OLDER_SERVER_ANSWER),
+            { request ->
+                preferences.clientHost.set("https://other.example")
+                answering(request)
+            },
+        )
+
+        upload(server).submit()
+
+        assertEquals(setOf(CHAPTER_KEY), preferences.pendingDeletedChapterKeys.get())
+    }
+
     private fun upload(server: FakeSyncServer) = DeletionUpload(
         api = SyncYomiApi(
             http = RetryingHttp(server.client, delays = emptyList()),
@@ -210,6 +261,7 @@ class DeletionUploadTest {
         syncPreferences = preferences,
         mangaRepository = mangaRepository,
         historyRepository = historyRepository,
+        server = preferences.syncServer(),
     )
 
     private suspend fun queueChapter() = preferences.rememberDeletedChapters(listOf(CHAPTER_KEY))

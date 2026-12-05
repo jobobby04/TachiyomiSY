@@ -7,6 +7,9 @@ import eu.kanade.domain.sync.models.SyncSettings
 import eu.kanade.tachiyomi.data.sync.PendingMangaDeletion
 import eu.kanade.tachiyomi.data.sync.SyncManager
 import eu.kanade.tachiyomi.data.sync.models.SyncTriggerOptions
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import tachiyomi.core.common.preference.Preference
@@ -44,6 +47,11 @@ class SyncPreferences(
         Preference.appStateKey("sync_server_supports_v2"),
         false,
     )
+    val serverSupportsItems: Preference<Boolean> = preferenceStore.getBoolean(
+        Preference.appStateKey("sync_server_supports_items"),
+        false,
+    )
+    val v2ProbedAtMillis: Preference<Long> = preferenceStore.getLong(Preference.appStateKey("sync_v2_probed_at"), 0L)
     val v2ProbedHost: Preference<String> = preferenceStore.getString(Preference.appStateKey("sync_v2_probed_host"), "")
     val pendingDeletedCategoryUids: Preference<Set<String>> = preferenceStore.getStringSet(
         Preference.appStateKey("sync_pending_deleted_category_uids"),
@@ -158,6 +166,22 @@ class SyncPreferences(
         if (remaining.size != pending.size) pendingDeletedManga.set(remaining)
     }
 
+    suspend fun forgetAllDeletions() = tombstoneMutex.withLock {
+        pendingDeletedCategoryUids.set(emptySet())
+        pendingDeletedSourceCategoryUids.set(emptySet())
+        pendingDeletedChapterKeys.set(emptySet())
+        pendingDeletedManga.set(emptySet())
+    }
+
+    fun syncServer(): SyncServer = SyncServer(syncService.get(), clientHost.get(), clientAPIKey.get())
+
+    fun syncServers(): Flow<SyncServer> =
+        combine(syncService.changes(), clientHost.changes(), clientAPIKey.changes(), ::SyncServer)
+            .distinctUntilChanged()
+
+    fun syncsItems(): Boolean =
+        isSyncYomiEnabled() && v2ProbedHost.get() == clientHost.get() && serverSupportsV2.get() && serverSupportsItems.get()
+
     fun historyTombstoneDeliverability(): HistoryTombstoneDeliverability {
         if (!isSyncYomiEnabled()) return HistoryTombstoneDeliverability.UNDELIVERABLE
         if (!getSyncSettings().history) return HistoryTombstoneDeliverability.UNDELIVERABLE
@@ -228,4 +252,8 @@ class SyncPreferences(
         preferenceStore.getBoolean("sync_on_app_resume", false)
             .set(syncTriggerOptions.syncOnAppResume)
     }
+}
+
+data class SyncServer(val service: Int, val host: String, val apiKey: String) {
+    override fun toString() = "SyncServer(service=$service, host=$host)"
 }
