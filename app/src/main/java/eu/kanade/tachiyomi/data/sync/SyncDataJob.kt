@@ -14,6 +14,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkQuery
+import androidx.work.WorkRequest
 import androidx.work.WorkerParameters
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.sync.SyncPreferences
@@ -25,6 +26,7 @@ import eu.kanade.tachiyomi.util.system.isOnline
 import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.setForegroundSafely
 import eu.kanade.tachiyomi.util.system.workManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -100,10 +102,12 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
             logcat(LogPriority.ERROR, e)
             notifier.showSyncError("Not enough memory to sync this library")
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
             notifier.showSyncError(e.message)
-            resultOf(outcomeOf(e), automatic)
+            Result.success()
         } finally {
             context.cancelNotification(Notifications.ID_RESTORE_PROGRESS)
         }
@@ -130,6 +134,10 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
         const val TAG_MANUAL = "$TAG_JOB:manual"
         private const val BACKOFF_DELAY_MINUTES = 1L
 
+        private fun <B : WorkRequest.Builder<B, *>> B.retryWhenConnected(): B =
+            setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_DELAY_MINUTES, TimeUnit.MINUTES)
+
         suspend fun isRunning(context: Context): Boolean {
             return context.workManager.isRunning(TAG_JOB)
         }
@@ -145,8 +153,7 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
                     10,
                     TimeUnit.MINUTES,
                 )
-                    .setConstraints(Constraints(requiredNetworkType = NetworkType.CONNECTED))
-                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BACKOFF_DELAY_MINUTES, TimeUnit.MINUTES)
+                    .retryWhenConnected()
                     .addTag(TAG_JOB)
                     .addTag(TAG_AUTO)
                     .build()
@@ -167,6 +174,7 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
                 }
                 val tag = if (manual) TAG_MANUAL else TAG_AUTO
                 val request = OneTimeWorkRequestBuilder<SyncDataJob>()
+                    .let { if (manual) it else it.retryWhenConnected() }
                     .addTag(TAG_JOB)
                     .addTag(tag)
                     .build()
