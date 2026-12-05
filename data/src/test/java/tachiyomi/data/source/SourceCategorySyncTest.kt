@@ -93,6 +93,86 @@ class SourceCategorySyncTest {
         categories().map { it.name } shouldContainExactly listOf("a")
     }
 
+    @Test
+    fun `a rename chain applies when the first category is listed first`() = runTest {
+        renameChain(pOrder = 0, qOrder = 1)
+    }
+
+    @Test
+    fun `a rename chain applies when the second category is listed first`() = runTest {
+        renameChain(pOrder = 1, qOrder = 0)
+    }
+
+    @Test
+    fun `categories can swap names`() = runTest {
+        repository.applySynced(listOf(synced("a", order = 0, uid = 1), synced("b", order = 1, uid = 2)))
+
+        repository.applySynced(listOf(synced("b", order = 0, uid = 1), synced("a", order = 1, uid = 2)))
+
+        categories().map { it.uid to it.name } shouldContainExactly listOf(1L to "b", 2L to "a")
+    }
+
+    @Test
+    fun `a rename that only changes case applies`() = runTest {
+        repository.applySynced(listOf(synced("foo", order = 0, uid = 1)))
+
+        repository.applySynced(listOf(synced("FOO", order = 0, uid = 1)))
+
+        categories().map { it.uid to it.name } shouldContainExactly listOf(1L to "FOO")
+    }
+
+    @Test
+    fun `a renamed category and a new one with its old name stay separate`() = runTest {
+        repository.applySynced(listOf(synced("foo", order = 0, uid = 1, sourceIds = listOf(10))))
+
+        repository.applySynced(
+            listOf(
+                synced("foo", order = 0, uid = 3, sourceIds = listOf(30)),
+                synced("foo2", order = 1, uid = 1, sourceIds = listOf(10, 11)),
+            ),
+        )
+
+        val byUid = categories().associateBy { it.uid }
+        byUid.keys shouldBe setOf(1L, 3L)
+        byUid.getValue(1).name shouldBe "foo2"
+        byUid.getValue(3).name shouldBe "foo"
+        repository.getAssignments() shouldBe mapOf(
+            10L to setOf(byUid.getValue(1).id),
+            11L to setOf(byUid.getValue(1).id),
+            30L to setOf(byUid.getValue(3).id),
+        )
+    }
+
+    @Test
+    fun `a local category holding a synced name is replaced`() = runTest {
+        repository.applySynced(
+            listOf(
+                synced("foo", order = 0, uid = 1),
+                synced("bar", order = 1, uid = 2, sourceIds = listOf(20)),
+            ),
+        )
+
+        repository.applySynced(listOf(synced("bar", order = 0, uid = 1)))
+
+        categories().map { it.uid to it.name } shouldContainExactly listOf(1L to "bar")
+        repository.getAssignments() shouldBe emptyMap()
+    }
+
+    private suspend fun renameChain(pOrder: Long, qOrder: Long) {
+        repository.applySynced(listOf(synced("bar", order = 0, uid = 2), synced("foo", order = 1, uid = 1)))
+
+        repository.applySynced(
+            listOf(
+                synced("bar", order = pOrder, uid = 1, version = 7),
+                synced("baz", order = qOrder, uid = 2, version = 8),
+            ),
+        )
+        repository.resetIsSyncing()
+
+        categories().associate { it.uid to (it.name to it.version) } shouldBe
+            mapOf(1L to ("bar" to 7L), 2L to ("baz" to 8L))
+    }
+
     private suspend fun positions() = categories().map { it.name to it.order }
 
     private suspend fun categories() = repository.getCategoriesAsFlow().first()

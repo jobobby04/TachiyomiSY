@@ -77,14 +77,16 @@ class CategoryRepositoryImpl(
             local.forEachIndexed { index, category ->
                 database.categoryQueries.updateOrderWhileSyncing(order = PARKED_ORDER_START - index, id = category.id)
             }
+            val incomingUids = categories.map { it.uid }.filter { it != 0L }.toSet()
             val localByUid = local.associateBy { it.uid }
-            val localByName = local.associateBy { it.name }
+            val nameCandidates = local.filter { it.uid !in incomingUids }
             val syncedIds = mutableSetOf<Long>()
             var nextOrder = 0L
             categories.sortedBy { it.order }.forEach { category ->
                 val order = max(category.order, nextOrder)
                 nextOrder = order + 1
-                val match = localByUid[category.uid].takeIf { category.uid != 0L } ?: localByName[category.name]
+                val match = localByUid[category.uid].takeIf { category.uid != 0L }
+                    ?: nameCandidates.firstOrNull { it.name == category.name && it.id !in syncedIds }
                 if (match != null) {
                     syncedIds += match.id
                     database.categoryQueries.updateSync(

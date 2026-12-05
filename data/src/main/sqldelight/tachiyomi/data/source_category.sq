@@ -126,6 +126,11 @@ UPDATE source_category
 SET `order` = :order, state_is_syncing = 1
 WHERE id = :id;
 
+updateNameWhileSyncing:
+UPDATE source_category
+SET name = :name, state_is_syncing = 1
+WHERE id = :id;
+
 resetIsSyncing:
 UPDATE source_category
 SET state_is_syncing = 0

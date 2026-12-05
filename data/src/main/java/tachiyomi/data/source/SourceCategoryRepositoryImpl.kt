@@ -92,18 +92,33 @@ class SourceCategoryRepositoryImpl(
             local.forEachIndexed { index, category ->
                 database.source_categoryQueries.updateOrderWhileSyncing(order = PARKED_ORDER_START - index, id = category.id)
             }
+            val sorted = categories.sortedBy { it.order }
+            val incomingUids = sorted.map { it.uid }.filter { it != 0L }.toSet()
             val localByUid = local.associateBy { it.uid }
             // name is UNIQUE COLLATE NOCASE, so match it case-insensitively to avoid duplicate inserts
-            val localByName = local.associateBy { it.name.lowercase() }
-            val syncedIds = mutableSetOf<Long>()
+            val localByName = local.filter { it.uid !in incomingUids }.associateBy { it.name.lowercase() }
+            val takenIds = mutableSetOf<Long>()
+            val matches = sorted.map { category ->
+                val match = localByUid[category.uid].takeIf { category.uid != 0L }
+                    ?: localByName[category.name.lowercase()]?.takeIf { it.id !in takenIds }
+                match?.also { takenIds += it.id }
+            }
+            val incomingNames = sorted.map { it.name.lowercase() }.toSet()
+            val replaced = local.filter { it.id !in takenIds && it.name.lowercase() in incomingNames }
+            replaced.forEach { category ->
+                database.source_categoryQueries.deleteAssignmentsByCategoryId(category.id)
+                database.source_categoryQueries.delete(category.id)
+            }
+            takenIds.forEach { id ->
+                database.source_categoryQueries.updateNameWhileSyncing(name = "$PARKED_NAME_PREFIX$id", id = id)
+            }
+            val replacedIds = replaced.map { it.id }.toSet()
             var nextOrder = 0L
-            categories.sortedBy { it.order }.forEach { category ->
+            sorted.forEachIndexed { index, category ->
                 val order = max(category.order, nextOrder)
                 nextOrder = order + 1
-                val match = localByUid[category.uid].takeIf { category.uid != 0L }
-                    ?: localByName[category.name.lowercase()]
+                val match = matches[index]
                 val id = if (match != null) {
-                    syncedIds += match.id
                     database.source_categoryQueries.updateSync(
                         name = category.name,
                         order = order,
@@ -127,7 +142,7 @@ class SourceCategoryRepositoryImpl(
                     database.source_categoryQueries.insertAssignment(sourceId = sourceId, categoryId = id)
                 }
             }
-            local.filterNot { it.id in syncedIds }.forEach { category ->
+            local.filterNot { it.id in takenIds || it.id in replacedIds }.forEach { category ->
                 database.source_categoryQueries.updateOrderWhileSyncing(order = nextOrder++, id = category.id)
             }
         }
@@ -151,3 +166,4 @@ class SourceCategoryRepositoryImpl(
 }
 
 private const val PARKED_ORDER_START = -2L
+private const val PARKED_NAME_PREFIX = "\u0001parked:"

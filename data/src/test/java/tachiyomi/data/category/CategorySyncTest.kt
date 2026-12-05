@@ -61,6 +61,26 @@ class CategorySyncTest {
             listOf("B" to 6L, "A" to 3L)
     }
 
+    @Test
+    fun `a renamed category and a new one with its old name stay separate`() = runTest {
+        repository.applySynced(listOf(synced("foo", order = 0, uid = 1)))
+
+        repository.applySynced(listOf(synced("foo", order = 0, uid = 3), synced("foo2", order = 1, uid = 1)))
+
+        repository.getAll().filterNot { it.isSystemCategory }.map { it.uid to it.name } shouldContainExactly
+            listOf(3L to "foo", 1L to "foo2")
+    }
+
+    @Test
+    fun `a synced category without a uid reuses the local category with its name`() = runTest {
+        repository.applySynced(listOf(synced("A", order = 0, uid = 1)))
+
+        repository.applySynced(listOf(synced("A", order = 0, uid = 0)))
+
+        repository.getAll().filterNot { it.isSystemCategory }.map { it.uid to it.name } shouldContainExactly
+            listOf(1L to "A")
+    }
+
     private suspend fun positions() = repository.getAll().filterNot { it.isSystemCategory }.map { it.name to it.order }
 
     private fun synced(name: String, order: Long, uid: Long, version: Long = 1) = SyncedCategory(
