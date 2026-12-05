@@ -39,6 +39,9 @@ data class TrackInfoDialogRoute(
 data class GlobalSearchRoute(
     val searchQuery: String = "",
     val extensionFilter: String? = null,
+    // SY -->
+    val categoryId: Long? = null,
+    // SY <--
 ) : NavKey
 
 @Serializable
@@ -172,6 +175,9 @@ data class PagePreviewRoute(val mangaId: Long) : NavKey
 
 @Serializable
 data object BatchAddRoute : NavKey
+
+@Serializable
+data object SavedSearchesRoute : NavKey
 
 @Serializable
 data object SettingsDebugRoute : NavKey

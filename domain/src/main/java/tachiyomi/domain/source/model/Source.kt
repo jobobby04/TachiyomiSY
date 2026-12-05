@@ -9,9 +9,7 @@ data class Source(
     val pin: Pins = Pins.unpinned,
     val isUsedLast: Boolean = false,
     // SY -->
-    val category: String? = null,
     val isExcludedFromDataSaver: Boolean = false,
-    val categories: Set<String> = emptySet(),
     // SY <--
 ) {
 
@@ -24,9 +22,6 @@ data class Source(
     val key: () -> String = {
         when {
             isUsedLast -> "$id-lastused"
-            // SY -->
-            category != null -> "$id-$category"
-            // SY <--
             else -> "$id"
         }
     }

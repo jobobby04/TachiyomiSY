@@ -14,9 +14,7 @@ import eu.kanade.presentation.browse.BrowseSourceContent
 import eu.kanade.presentation.browse.components.BrowseSourceSimpleToolbar
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
 import exh.recs.batch.RankedSearchResults
-import exh.recs.batch.Results
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.SmartSearchConfig
@@ -101,7 +99,6 @@ fun BrowseRecommendsScreen(
     }
 }
 
-// SY: the merged results can't be saved with the back stack, so a restored route shows none
 @Serializable
 sealed interface BrowseRecommendsArgs {
     @Serializable
@@ -113,7 +110,7 @@ sealed interface BrowseRecommendsArgs {
 
     @Serializable
     data class MergedSourceMangas(
-        @Transient val results: RankedSearchResults = Results("", 0, null, emptyMap()),
+        val results: RankedSearchResults = RankedSearchResults("", 0, null, emptyList()),
     ) : BrowseRecommendsArgs
 }
 

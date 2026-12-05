@@ -1,19 +1,19 @@
 package eu.kanade.domain.source.interactor
 
 import dev.zacsweers.metro.Inject
-import eu.kanade.domain.source.service.SourcePreferences
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import tachiyomi.domain.source.model.SourceCategory
+import tachiyomi.domain.source.repository.SourceCategoryRepository
 
 /**
  * SY-specific file
  */
 @Inject
 class GetSourceCategories(
-    private val preferences: SourcePreferences,
+    private val repository: SourceCategoryRepository,
 ) {
 
-    fun subscribe(): Flow<List<String>> {
-        return preferences.sourcesTabCategories.changes().map { it.sortedWith(String.CASE_INSENSITIVE_ORDER) }
+    fun subscribe(): Flow<List<SourceCategory>> {
+        return repository.getCategoriesAsFlow()
     }
 }

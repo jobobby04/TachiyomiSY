@@ -6,6 +6,8 @@ import dev.zacsweers.metro.AssistedInject
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import exh.EXHMigrations
+import exh.metadata.metadata.syMetadata
+import exh.metadata.metadata.withSyMetadata
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import tachiyomi.domain.backup.model.RestoredHistory
@@ -57,7 +59,16 @@ class MangaRestorer(
         val entries = backupMangas.map { backupManga ->
             RestoredManga(
                 // SY -->
-                manga = EXHMigrations.migrateBackupEntry(backupManga.getMangaImpl()),
+                manga = EXHMigrations.migrateBackupEntry(backupManga.getMangaImpl()).let { manga ->
+                    // Old backups carry metadata in flatMetadata; fold it into the memo if not already there
+                    backupManga.flatMetadata?.let { flat ->
+                        if (manga.memo.syMetadata() == null) {
+                            manga.copy(memo = manga.memo.withSyMetadata(flat.toMemoMetadata()))
+                        } else {
+                            manga
+                        }
+                    } ?: manga
+                },
                 // SY <--
                 chapters = backupManga.chapters.map { it.toChapterImpl() },
                 categoryIds = backupManga.categories.mapNotNull { backupCategoryOrder ->
@@ -82,10 +93,6 @@ class MangaRestorer(
                     )
                 },
                 mergeSettings = resolveMergeSettings(backupManga),
-                flatMetadata = backupManga.flatMetadata?.let {
-                    // mangaId is assigned during restore; use 0 as placeholder
-                    it.getFlatMetadata(0L)
-                },
                 // SY <--
             )
         }

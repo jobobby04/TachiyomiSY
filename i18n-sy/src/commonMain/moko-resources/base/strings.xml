@@ -210,6 +210,9 @@
     <string name="pref_sync_host_summ">Enter the host address for synchronizing your library</string>
     <string name="pref_sync_api_key">API key</string>
     <string name="pref_sync_api_key_summ">Enter the API key to synchronize your library</string>
+    <string name="pref_sync_use_extra_headers">Use extra headers</string>
+    <string name="pref_sync_extra_headers">Extra headers</string>
+    <string name="pref_sync_extra_headers_summ">Enter proxy headers as \"Name: value\", separated by commas. Values can\'t contain commas</string>
     <string name="pref_sync_now_group_title">Sync Actions</string>
     <string name="pref_sync_now">Sync now</string>
     <string name="pref_sync_now_subtitle">Initiate immediate synchronization of your data</string>
@@ -391,16 +394,27 @@ When this option is disabled, the gestures still work the same way, but those in
 
     <!-- Saved Searches -->
     <string name="saved_searches">Saved Searches</string>
+    <string name="saved_searches_manage">Manage saved searches</string>
     <string name="save_search">Save current search query?</string>
     <string name="save_search_hint">My search name</string>
     <string name="save_search_delete">Delete saved search query?</string>
     <string name="save_search_delete_message">Are you sure you wish to delete your saved search query: \'%1$s\'?</string>
     <string name="save_search_invalid">Saved search invalid, filters have changed</string>
     <string name="save_search_invalid_name">Invalid saved search name</string>
+    <string name="save_search_rename">Rename</string>
+    <string name="save_search_update">Update filters</string>
+    <string name="save_search_update_message">This will update the saved search\'s query and filters.</string>
+    <string name="save_search_add_to_feed">Add to feed</string>
+    <string name="save_search_reorder">Reorder</string>
+    <string name="save_search_reorder_done">Done</string>
 
     <!-- Source Categories -->
+    <string name="source_categories">Source categories</string>
     <string name="no_source_categories">No source categories available</string>
     <string name="invalid_category_name">Invalid category name</string>
+    <string name="pref_source_category_counts">Show source counts in categories</string>
+    <string name="pref_source_category_counts_summary">Show the number of sources in each category header</string>
+    <string name="add_category_hint">New category name</string>
 
     <!-- Feed Tab -->
     <string name="feed">Feed</string>

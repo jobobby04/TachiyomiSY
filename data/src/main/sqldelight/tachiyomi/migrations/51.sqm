@@ -1,0 +1,26 @@
+-- SY-specific file
+
+DELETE FROM saved_search
+WHERE _id NOT IN (
+    SELECT MIN(_id)
+    FROM saved_search
+    GROUP BY source, name
+);
+
+ALTER TABLE saved_search ADD COLUMN search_order INTEGER NOT NULL DEFAULT 0;
+
+UPDATE saved_search
+SET search_order = (
+    SELECT COUNT(*)
+    FROM saved_search s2
+    WHERE s2.source = saved_search.source
+    AND (
+        lower(s2.name) < lower(saved_search.name)
+        OR (lower(s2.name) = lower(saved_search.name) AND s2._id <= saved_search._id)
+    )
+);
+
+-- A unique index enforces the same rule as a table constraint, and avoids
+-- rebuilding the table, which would cascade-delete feed_saved_search rows
+-- while foreign key constraints are enabled.
+CREATE UNIQUE INDEX saved_search_source_name_idx ON saved_search(source, name);

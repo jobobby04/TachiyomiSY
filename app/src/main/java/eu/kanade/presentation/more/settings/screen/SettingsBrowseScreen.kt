@@ -15,6 +15,7 @@ import kotlinx.serialization.Serializable
 import mihon.app.di.appGraph
 import mihon.core.navigation.ExtensionStoresRoute
 import mihon.core.navigation.LocalNavigator
+import mihon.core.navigation.SavedSearchesRoute
 import mihon.core.navigation.SourceCategoryRoute
 import mihon.domain.extension.model.ContentWarning
 import tachiyomi.core.common.i18n.stringResource
@@ -67,6 +68,11 @@ data object SettingsBrowseScreen : SearchableSettings {
                         subtitle = stringResource(SYMR.strings.pref_source_source_filtering_summery),
                     ),
                     Preference.PreferenceItem.SwitchPreference(
+                        preference = sourcePreferences.sourcesTabShowCategoryCounts,
+                        title = stringResource(SYMR.strings.pref_source_category_counts),
+                        subtitle = stringResource(SYMR.strings.pref_source_category_counts_summary),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
                         preference = uiPreferences.useNewSourceNavigation,
                         title = stringResource(SYMR.strings.pref_source_navigation),
                         subtitle = stringResource(SYMR.strings.pref_source_navigation_summery),
@@ -90,6 +96,12 @@ data object SettingsBrowseScreen : SearchableSettings {
                         title = stringResource(SYMR.strings.pref_feed_position),
                         subtitle = stringResource(SYMR.strings.pref_feed_position_summery),
                         visible = hideFeedTab.not(),
+                    ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(SYMR.strings.saved_searches_manage),
+                        onClick = {
+                            navigator.push(SavedSearchesRoute)
+                        },
                     ),
                 ),
             ),

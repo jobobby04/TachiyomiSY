@@ -10,9 +10,11 @@ import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
+import eu.kanade.domain.source.interactor.CreateSourceCategory
 import eu.kanade.domain.source.interactor.GetEnabledSources
 import eu.kanade.domain.source.interactor.GetShowLatest
 import eu.kanade.domain.source.interactor.GetSourceCategories
+import eu.kanade.domain.source.interactor.GetSourceCategoryAssignments
 import eu.kanade.domain.source.interactor.SetSourceCategories
 import eu.kanade.domain.source.interactor.ToggleExcludeFromDataSaver
 import eu.kanade.domain.source.interactor.ToggleSource
@@ -30,16 +32,16 @@ import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import logcat.LogPriority
 import mihon.core.navigation.SmartSearchConfig
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.source.model.Pin
 import tachiyomi.domain.source.model.Source
-import java.util.TreeMap
+import tachiyomi.domain.source.model.SourceCategory
 import kotlin.time.Duration.Companion.seconds
 
 @AssistedInject
@@ -50,9 +52,11 @@ class SourcesViewModel(
     // SY -->
     private val uiPreferences: UiPreferences,
     private val getSourceCategories: GetSourceCategories,
+    private val getSourceCategoryAssignments: GetSourceCategoryAssignments,
     private val getShowLatest: GetShowLatest,
     private val toggleExcludeFromDataSaver: ToggleExcludeFromDataSaver,
     private val setSourceCategories: SetSourceCategories,
+    private val createSourceCategory: CreateSourceCategory,
     private val sourcePreferences: SourcePreferences,
     @Assisted val smartSearchConfig: SmartSearchConfig?,
     // SY <--
@@ -68,7 +72,6 @@ class SourcesViewModel(
             logcat(LogPriority.ERROR, it)
             _events.send(Event.FailedFetchingSources)
         }
-        .map(::toSourceUiModels)
 
     // SY -->
     private val sourceCategories = getSourceCategories.subscribe()
@@ -85,20 +88,34 @@ class SourcesViewModel(
         getShowLatest.subscribe(smartSearchConfig != null),
         combine(
             sourceCategories,
+            getSourceCategoryAssignments.subscribe(),
+            sourcePreferences.sourcesTabCategoriesFilter.changes(),
+            sourcePreferences.sourcesTabShowCategoryCounts.changes(),
+        ) { categories, assignments, filterCategorized, showCounts ->
+            CategoryInputs(categories, assignments, filterCategorized, showCounts)
+        },
+        combine(
             sourcePreferences.dataSaver.changes(),
             uiPreferences.useNewSourceNavigation.changes(),
-        ) { categories, dataSaver, useNewSourceNavigation ->
-            Triple(categories, dataSaver != DataSaver.NONE, useNewSourceNavigation)
+        ) { dataSaver, useNewSourceNavigation ->
+            Pair(dataSaver != DataSaver.NONE, useNewSourceNavigation)
         },
         // SY <--
-    ) { items, dialog, showLatest, (categories, dataSaverEnabled, useNewSourceNavigation) ->
+    ) { sources, dialog, showLatest, categoryInputs, (dataSaverEnabled, useNewSourceNavigation) ->
         State(
             dialog = dialog,
             isLoading = false,
-            items = items,
             // SY -->
+            items = buildSourceSections(
+                sources,
+                categoryInputs.categories,
+                categoryInputs.assignments,
+                categoryInputs.filterCategorized,
+                categoryInputs.showCounts,
+            ),
             showLatest = showLatest,
-            categories = categories,
+            categories = categoryInputs.categories,
+            assignments = categoryInputs.assignments,
             dataSaverEnabled = dataSaverEnabled,
             showPin = smartSearchConfig == null,
             useNewSourceNavigation = useNewSourceNavigation,
@@ -108,48 +125,68 @@ class SourcesViewModel(
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5.seconds), State())
 
-    private fun toSourceUiModels(sources: List<Source>): List<SourceUiModel> {
-        val map = TreeMap<String, MutableList<Source>> { d1, d2 ->
-            // Sources without a lang defined will be placed at the end
-            when {
-                d1 == LAST_USED_KEY && d2 != LAST_USED_KEY -> -1
-                d2 == LAST_USED_KEY && d1 != LAST_USED_KEY -> 1
-                d1 == PINNED_KEY && d2 != PINNED_KEY -> -1
-                d2 == PINNED_KEY && d1 != PINNED_KEY -> 1
-                // SY -->
-                d1.startsWith(CATEGORY_KEY_PREFIX) && !d2.startsWith(CATEGORY_KEY_PREFIX) -> -1
-                d2.startsWith(CATEGORY_KEY_PREFIX) && !d1.startsWith(CATEGORY_KEY_PREFIX) -> 1
-                // SY <--
-                d1 == "" && d2 != "" -> 1
-                d2 == "" && d1 != "" -> -1
-                else -> d1.compareTo(d2)
-            }
+    // SY -->
+    private data class CategoryInputs(
+        val categories: List<SourceCategory>,
+        val assignments: Map<Long, Set<Long>>,
+        val filterCategorized: Boolean,
+        val showCounts: Boolean,
+    )
+
+    private fun buildSourceSections(
+        sources: List<Source>,
+        categories: List<SourceCategory>,
+        assignments: Map<Long, Set<Long>>,
+        filterCategorized: Boolean,
+        showCounts: Boolean,
+    ): List<SourceUiModel> {
+        val result = mutableListOf<SourceUiModel>()
+
+        val lastUsed = sources.filter { it.isUsedLast }
+        if (lastUsed.isNotEmpty()) {
+            result += SourceUiModel.Header(LAST_USED_KEY, isCategory = false, key = "last_used")
+            result += lastUsed.map { SourceUiModel.Item(it) }
         }
-        val byLang = sources.groupByTo(map) {
-            when {
-                // SY -->
-                it.category != null -> "$CATEGORY_KEY_PREFIX${it.category}"
-                // SY <--
-                it.isUsedLast -> LAST_USED_KEY
-                Pin.Actual in it.pin -> PINNED_KEY
-                else -> it.lang
+
+        val pinned = sources.filter { Pin.Pinned in it.pin && !it.isUsedLast }
+        if (pinned.isNotEmpty()) {
+            result += SourceUiModel.Header(PINNED_KEY, isCategory = false, key = "pinned")
+            result += pinned.map { SourceUiModel.Item(it) }
+        }
+
+        categories.forEach { category ->
+            val categorySources = sources.filter { category.id in (assignments[it.id] ?: emptySet()) }
+            if (categorySources.isNotEmpty()) {
+                result += SourceUiModel.Header(
+                    category.name,
+                    isCategory = true,
+                    count = if (showCounts) categorySources.size else null,
+                    categoryId = category.id,
+                    key = "category-${category.id}",
+                )
+                result += categorySources.map { SourceUiModel.Item(it, categoryId = category.id) }
             }
         }
 
-        return byLang.flatMap {
-            listOf(
-                SourceUiModel.Header(
-                    // SY -->
-                    it.key.removePrefix(CATEGORY_KEY_PREFIX),
-                    it.value.firstOrNull()?.category != null,
-                    // SY <--
-                ),
-                *it.value.map { source ->
-                    SourceUiModel.Item(source)
-                }.toTypedArray(),
-            )
+        val languageSources = sources
+            .filter { Pin.Pinned !in it.pin && !it.isUsedLast }
+            .filter { !filterCategorized || (assignments[it.id] ?: emptySet()).isEmpty() }
+            .groupBy { it.lang }
+            .toSortedMap { a, b ->
+                when {
+                    a.isEmpty() && b.isNotEmpty() -> 1
+                    b.isEmpty() && a.isNotEmpty() -> -1
+                    else -> a.compareTo(b, ignoreCase = true)
+                }
+            }
+        languageSources.forEach { (lang, langSources) ->
+            result += SourceUiModel.Header(lang, isCategory = false, key = "lang-$lang")
+            result += langSources.map { SourceUiModel.Item(it) }
         }
+
+        return result
     }
+    // SY <--
 
     fun toggleSource(source: Source) {
         toggleSource.await(source)
@@ -164,8 +201,19 @@ class SourcesViewModel(
         toggleExcludeFromDataSaver.await(source)
     }
 
-    fun setSourceCategories(source: Source, categories: List<String>) {
-        setSourceCategories.await(source, categories)
+    fun setSourceCategories(source: Source, categoryIds: Set<Long>) {
+        viewModelScope.launch(Dispatchers.IO) {
+            setSourceCategories.await(source, categoryIds)
+        }
+    }
+
+    fun createCategory(name: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            when (createSourceCategory.await(name)) {
+                CreateSourceCategory.Result.InvalidName -> _events.send(Event.InvalidCategoryName)
+                else -> {}
+            }
+        }
     }
 
     fun showSourceCategoriesDialog(source: Source) {
@@ -187,6 +235,10 @@ class SourcesViewModel(
 
     sealed interface Event {
         data object FailedFetchingSources : Event
+
+        // SY -->
+        data object InvalidCategoryName : Event
+        // SY <--
     }
 
     // SY -->
@@ -202,7 +254,8 @@ class SourcesViewModel(
         val isLoading: Boolean = true,
         val items: List<SourceUiModel> = emptyList(),
         // SY -->
-        val categories: List<String> = emptyList(),
+        val categories: List<SourceCategory> = emptyList(),
+        val assignments: Map<Long, Set<Long>> = emptyMap(),
         val showPin: Boolean = true,
         val showLatest: Boolean = false,
         val dataSaverEnabled: Boolean = false,
@@ -215,10 +268,6 @@ class SourcesViewModel(
     companion object {
         const val PINNED_KEY = "pinned"
         const val LAST_USED_KEY = "last_used"
-
-        // SY -->
-        const val CATEGORY_KEY_PREFIX = "category-"
-        // SY <--
     }
 
     // SY -->

@@ -30,13 +30,18 @@ import tachiyomi.domain.category.interactor.SetMangaCategories
 import tachiyomi.domain.chapter.interactor.SetMangaDefaultChapterFlags
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetDuplicateLibraryManga
-import tachiyomi.domain.manga.interactor.GetFlatMetadataById
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.source.interactor.CountFeedSavedSearchBySourceId
 import tachiyomi.domain.source.interactor.DeleteSavedSearchById
 import tachiyomi.domain.source.interactor.GetRemoteManga
+import tachiyomi.domain.source.interactor.GetSavedSearchById
+import tachiyomi.domain.source.interactor.InsertFeedSavedSearch
 import tachiyomi.domain.source.interactor.InsertSavedSearch
+import tachiyomi.domain.source.interactor.ReorderSavedSearch
+import tachiyomi.domain.source.interactor.UpdateSavedSearch
+import tachiyomi.domain.source.interactor.UpsertSavedSearch
 import tachiyomi.domain.source.service.SourceManager
 
 /**
@@ -61,9 +66,14 @@ class MangaDexFollowsViewModel(
     getIncognitoState: GetIncognitoState,
     exhPreferences: ExhPreferences,
     uiPreferences: UiPreferences,
-    getFlatMetadataById: GetFlatMetadataById,
     deleteSavedSearchById: DeleteSavedSearchById,
     insertSavedSearch: InsertSavedSearch,
+    getSavedSearchById: GetSavedSearchById,
+    updateSavedSearch: UpdateSavedSearch,
+    upsertSavedSearch: UpsertSavedSearch,
+    countFeedSavedSearchBySourceId: CountFeedSavedSearchBySourceId,
+    insertFeedSavedSearch: InsertFeedSavedSearch,
+    reorderSavedSearch: ReorderSavedSearch,
     getExhSavedSearch: GetExhSavedSearch,
     @AppCoroutineScope appScope: CoroutineScope,
 ) : BrowseSourceViewModel(
@@ -85,9 +95,14 @@ class MangaDexFollowsViewModel(
     exhPreferences = exhPreferences,
     uiPreferences = uiPreferences,
     appScope = appScope,
-    getFlatMetadataById = getFlatMetadataById,
     deleteSavedSearchById = deleteSavedSearchById,
     insertSavedSearch = insertSavedSearch,
+    getSavedSearchById = getSavedSearchById,
+    updateSavedSearch = updateSavedSearch,
+    upsertSavedSearch = upsertSavedSearch,
+    countFeedSavedSearchBySourceId = countFeedSavedSearchBySourceId,
+    insertFeedSavedSearch = insertFeedSavedSearch,
+    reorderSavedSearch = reorderSavedSearch,
     getExhSavedSearch = getExhSavedSearch,
 ) {
     @AssistedFactory

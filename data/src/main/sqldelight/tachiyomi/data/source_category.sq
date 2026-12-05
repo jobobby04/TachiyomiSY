@@ -1,0 +1,137 @@
+-- SY-specific file
+
+CREATE TABLE source_category(
+    id INTEGER NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    `order` INTEGER NOT NULL UNIQUE,
+    state_version INTEGER NOT NULL DEFAULT 0,
+    state_uid INTEGER NOT NULL DEFAULT 0,
+    state_last_modified_at INTEGER NOT NULL DEFAULT 0,
+    state_is_syncing INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE source_category_assignment(
+    source_id INTEGER NOT NULL,
+    category_id INTEGER NOT NULL,
+    UNIQUE(source_id, category_id),
+    FOREIGN KEY(category_id) REFERENCES source_category(id)
+    ON DELETE CASCADE
+);
+
+CREATE INDEX source_category_assignment_category_id_index
+    ON source_category_assignment(category_id);
+
+CREATE TRIGGER update_source_category_version AFTER UPDATE ON source_category
+WHEN new.state_is_syncing = 0 AND (
+    new.name != old.name OR
+    new.`order` != old.`order`
+)
+BEGIN
+    UPDATE source_category
+    SET state_version = state_version + 1,
+        state_last_modified_at = strftime('%s', 'now')
+    WHERE id = new.id;
+END;
+
+CREATE TRIGGER insert_source_category_uid AFTER INSERT ON source_category
+BEGIN
+    UPDATE source_category
+    SET state_uid = CASE WHEN state_uid = 0 THEN abs(random()) ELSE state_uid END,
+        state_last_modified_at = CASE WHEN state_last_modified_at = 0 THEN strftime('%s', 'now') ELSE state_last_modified_at END
+    WHERE id = new.id;
+END;
+
+-- An assignment change is a category change: the whole category (name + order +
+-- source set) syncs as one versioned unit, mirroring manga_category -> manga.state_version.
+CREATE TRIGGER insert_source_category_assignment_update_version AFTER INSERT ON source_category_assignment
+BEGIN
+    UPDATE source_category
+    SET state_version = state_version + 1
+    WHERE id = new.category_id AND (SELECT state_is_syncing FROM source_category WHERE id = new.category_id) = 0;
+END;
+
+CREATE TRIGGER delete_source_category_assignment_update_version AFTER DELETE ON source_category_assignment
+BEGIN
+    UPDATE source_category
+    SET state_version = state_version + 1
+    WHERE id = old.category_id AND (SELECT state_is_syncing FROM source_category WHERE id = old.category_id) = 0;
+END;
+
+getCategories:
+SELECT id, name, `order`, state_version, state_uid, state_last_modified_at, state_is_syncing
+FROM source_category
+ORDER BY `order`;
+
+getAssignments:
+SELECT source_id, category_id
+FROM source_category_assignment;
+
+insert:
+-- The position is taken inside the insert, so two categories created at once cannot claim the same one
+INSERT INTO source_category(name, `order`)
+SELECT :name, coalesce(max(`order`), -1) + 1
+FROM source_category;
+
+getIdByName:
+SELECT id
+FROM source_category
+WHERE name = :name;
+
+-- state_is_syncing = 1 so the assignment inserts applied right after this do not
+-- bump the version; resetIsSyncing clears it once the sync apply is done.
+insertWithOrder:
+INSERT INTO source_category(name, `order`, state_version, state_uid, state_last_modified_at, state_is_syncing)
+VALUES (:name, :order, :stateVersion, :stateUid, :stateLastModifiedAt, 1)
+RETURNING id;
+
+updateName:
+UPDATE source_category
+SET name = :name
+WHERE id = :id;
+
+updateOrder:
+UPDATE source_category
+SET `order` = :order
+WHERE id = :id;
+
+delete:
+DELETE FROM source_category
+WHERE id = :id;
+
+insertAssignment:
+INSERT INTO source_category_assignment(source_id, category_id)
+VALUES (:sourceId, :categoryId)
+ON CONFLICT(source_id, category_id) DO NOTHING;
+
+deleteAssignmentsBySourceId:
+DELETE FROM source_category_assignment
+WHERE source_id = :sourceId;
+
+deleteAssignmentsByCategoryId:
+DELETE FROM source_category_assignment
+WHERE category_id = :categoryId;
+
+updateSync:
+UPDATE source_category SET
+    name = :name,
+    `order` = :order,
+    state_version = :stateVersion,
+    state_uid = :stateUid,
+    state_last_modified_at = :stateLastModifiedAt,
+    state_is_syncing = 1
+WHERE id = :id;
+
+updateOrderWhileSyncing:
+UPDATE source_category
+SET `order` = :order, state_is_syncing = 1
+WHERE id = :id;
+
+updateNameWhileSyncing:
+UPDATE source_category
+SET name = :name, state_is_syncing = 1
+WHERE id = :id;
+
+resetIsSyncing:
+UPDATE source_category
+SET state_is_syncing = 0
+WHERE state_is_syncing = 1;

@@ -10,7 +10,6 @@ import dev.zacsweers.metro.ContributesIntoMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
-import eu.kanade.domain.manga.interactor.UpdateManga
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.browse.FeedItemUI
 import eu.kanade.tachiyomi.source.Source
@@ -70,7 +69,6 @@ open class FeedViewModel(
     val sourcePreferences: SourcePreferences,
     private val getManga: GetManga,
     private val networkToLocalManga: NetworkToLocalManga,
-    private val updateManga: UpdateManga,
     private val getFeedSavedSearchGlobal: GetFeedSavedSearchGlobal,
     private val getSavedSearchGlobalFeed: GetSavedSearchGlobalFeed,
     private val countFeedSavedSearchGlobal: CountFeedSavedSearchGlobal,

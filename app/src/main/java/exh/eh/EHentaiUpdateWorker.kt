@@ -27,6 +27,9 @@ import exh.debug.isEnabled
 import exh.eh.EHentaiUpdateWorkerConstants.UPDATES_PER_ITERATION
 import exh.log.xLog
 import exh.metadata.metadata.EHentaiSearchMetadata
+import exh.metadata.metadata.raiseMetadata
+import exh.metadata.metadata.syMetadata
+import exh.metadata.metadata.toMemo
 import exh.source.ExhPreferences
 import exh.util.cancellable
 import kotlinx.coroutines.flow.asFlow
@@ -45,9 +48,9 @@ import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.DEVICE_CHARGING
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.DEVICE_ONLY_ON_WIFI
 import tachiyomi.domain.manga.interactor.GetExhFavoriteMangaWithMetadata
-import tachiyomi.domain.manga.interactor.GetFlatMetadataById
-import tachiyomi.domain.manga.interactor.InsertFlatMetadata
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.MangaUpdate
+import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.domain.source.service.SourceManager
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.days
@@ -74,9 +77,7 @@ class EHentaiUpdateWorker(private val context: Context, workerParams: WorkerPara
 
     @Inject private lateinit var getChaptersByMangaId: GetChaptersByMangaId
 
-    @Inject private lateinit var getFlatMetadataById: GetFlatMetadataById
-
-    @Inject private lateinit var insertFlatMetadata: InsertFlatMetadata
+    @Inject private lateinit var mangaRepository: MangaRepository
 
     @Inject private lateinit var getExhFavoriteMangaWithMetadata: GetExhFavoriteMangaWithMetadata
 
@@ -127,10 +128,8 @@ class EHentaiUpdateWorker(private val context: Context, workerParams: WorkerPara
         logger.d("Filtering manga and raising metadata...")
         val curTime = System.currentTimeMillis()
         val allMeta = metadataManga.asFlow().cancellable().mapNotNull { manga ->
-            val meta = getFlatMetadataById.await(manga.id)
+            val raisedMeta = manga.memo.syMetadata()?.raiseMetadata(EHentaiSearchMetadata::class)
                 ?: return@mapNotNull null
-
-            val raisedMeta = meta.raise<EHentaiSearchMetadata>()
 
             // Don't update galleries too frequently
             if (raisedMeta.aged ||
@@ -268,12 +267,12 @@ class EHentaiUpdateWorker(private val context: Context, workerParams: WorkerPara
             return result.newChapters to getChaptersByMangaId.await(manga.id)
         } catch (t: Throwable) {
             if (t is EHentai.GalleryNotFoundException) {
-                val meta = getFlatMetadataById.await(manga.id)?.raise<EHentaiSearchMetadata>()
+                val meta = manga.memo.syMetadata()?.raiseMetadata(EHentaiSearchMetadata::class)
                 if (meta != null) {
                     // Age dead galleries
                     logger.d("Aged %s - notfound", manga.id)
                     meta.aged = true
-                    insertFlatMetadata.await(meta)
+                    mangaRepository.update(MangaUpdate(manga.id) { memo = meta.toMemo() })
                 }
                 throw GalleryNotUpdatedException(false, t)
             }

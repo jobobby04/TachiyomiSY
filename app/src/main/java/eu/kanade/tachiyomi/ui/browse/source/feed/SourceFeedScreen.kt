@@ -9,6 +9,9 @@ import androidx.compose.ui.platform.LocalContext
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.presentation.browse.SourceFeedOrderScreen
 import eu.kanade.presentation.browse.SourceFeedScreen
+import eu.kanade.presentation.browse.components.SavedSearchDeleteDialog
+import eu.kanade.presentation.browse.components.SavedSearchRenameDialog
+import eu.kanade.presentation.browse.components.SavedSearchUpdateDialog
 import eu.kanade.presentation.browse.components.SourceFeedAddDialog
 import eu.kanade.presentation.browse.components.SourceFeedDeleteDialog
 import eu.kanade.tachiyomi.source.Source
@@ -99,6 +102,36 @@ fun SourceFeedScreen(sourceId: Long) {
                 },
             )
         }
+        is SourceFeedViewModel.Dialog.RenameSavedSearch -> {
+            SavedSearchRenameDialog(
+                onDismissRequest = onDismissRequest,
+                name = dialog.name,
+                renameSavedSearch = { name ->
+                    viewModel.renameSearch(dialog.id, name) {
+                        context.toast(it)
+                    }
+                },
+            )
+        }
+        is SourceFeedViewModel.Dialog.UpdateSavedSearch -> {
+            SavedSearchUpdateDialog(
+                onDismissRequest = onDismissRequest,
+                updateSavedSearch = {
+                    viewModel.updateSearch(dialog.name) {
+                        context.toast(it)
+                    }
+                },
+            )
+        }
+        is SourceFeedViewModel.Dialog.DeleteSavedSearch -> {
+            SavedSearchDeleteDialog(
+                onDismissRequest = onDismissRequest,
+                name = dialog.name,
+                deleteSavedSearch = {
+                    viewModel.deleteSearch(dialog.id)
+                },
+            )
+        }
         SourceFeedViewModel.Dialog.Filter -> {
             SourceFilterDialog(
                 onDismissRequest = onDismissRequest,
@@ -134,11 +167,15 @@ fun SourceFeedScreen(sourceId: Long) {
                         },
                     )
                 },
-                onSavedSearchPress = { search ->
+                onSavedSearchRename = viewModel::onSavedSearchRename,
+                onSavedSearchUpdate = viewModel::onSavedSearchUpdate,
+                onSavedSearchAddToFeed = { search ->
                     viewModel.onSavedSearchAddToFeed(search) {
                         context.toast(it)
                     }
                 },
+                onSavedSearchDelete = viewModel::onSavedSearchDelete,
+                onSavedSearchReorder = viewModel::onSavedSearchReorder,
                 openMangaDexRandom = if (state.sourceIsMangaDex) {
                     {
                         viewModel.onMangaDexRandom {

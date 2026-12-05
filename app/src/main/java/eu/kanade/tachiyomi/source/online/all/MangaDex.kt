@@ -67,9 +67,6 @@ import kotlin.reflect.KClass
 class MangaDex(
     @Assisted delegate: HttpSource,
     val context: Context,
-    override val getMangaId: MetadataSource.GetMangaId,
-    override val insertFlatMetadata: MetadataSource.InsertFlatMetadata,
-    override val getFlatMetadataById: MetadataSource.GetFlatMetadataById,
     private val trackerManager: TrackerManager,
     private val trackPreferences: TrackPreferences,
     private val json: Json,
@@ -134,9 +131,6 @@ class MangaDex(
         ApiMangaParser(
             context,
             mdLang.lang,
-            getManga = getMangaId,
-            insertFlatMetadata = insertFlatMetadata,
-            getFlatMetadataById = getFlatMetadataById,
         )
     }
     private val followsHandler by lazy {
@@ -232,7 +226,6 @@ class MangaDex(
     override fun fetchMangaDetails(manga: SManga): Observable<SManga> {
         return mangaHandler.fetchMangaDetailsObservable(
             manga,
-            id,
             coverQuality(),
             tryUsingFirstVolumeCover(),
             altTitlesInDesc(),
@@ -367,7 +360,6 @@ class MangaDex(
     suspend fun getMangaMetadata(track: Track): SManga {
         return mangaHandler.getMangaMetadata(
             track,
-            id,
             coverQuality(),
             tryUsingFirstVolumeCover(),
             altTitlesInDesc(),

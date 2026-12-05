@@ -12,42 +12,62 @@ import eu.kanade.tachiyomi.extension.ExtensionManager
 import eu.kanade.tachiyomi.source.Source
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.interactor.NetworkToLocalManga
+import tachiyomi.domain.source.repository.SourceCategoryRepository
 import tachiyomi.domain.source.service.SourceManager
 
 @AssistedInject
 class GlobalSearchViewModel(
     @Assisted initialQuery: String,
     @Assisted initialExtensionFilter: String?,
+    // SY -->
+    @Assisted initialCategoryId: Long?,
+    // SY <--
     sourcePreferences: SourcePreferences,
     sourceManager: SourceManager,
     extensionManager: ExtensionManager,
     networkToLocalManga: NetworkToLocalManga,
     getManga: GetManga,
     preferences: SourcePreferences,
+    // SY -->
+    sourceCategoryRepository: SourceCategoryRepository,
+    // SY <--
 ) : SearchViewModel(
-    initialState = State(searchQuery = initialQuery),
+    // SY -->
+    initialState = State(searchQuery = initialQuery, categoryFilter = initialCategoryId),
+    // SY <--
     sourcePreferences = sourcePreferences,
     sourceManager = sourceManager,
     extensionManager = extensionManager,
     networkToLocalManga = networkToLocalManga,
     getManga = getManga,
     preferences = preferences,
+    // SY -->
+    sourceCategoryRepository = sourceCategoryRepository,
+    // SY <--
 ) {
 
     @AssistedFactory
     @ManualViewModelAssistedFactoryKey
     @ContributesIntoMap(AppScope::class)
     interface Factory : ManualViewModelAssistedFactory {
-        fun create(initialQuery: String, initialExtensionFilter: String?): GlobalSearchViewModel
+        // SY -->
+        fun create(initialQuery: String, initialExtensionFilter: String?, initialCategoryId: Long?): GlobalSearchViewModel
+        // SY <--
     }
 
     init {
         extensionFilter = initialExtensionFilter
-        if (initialQuery.isNotBlank() || !initialExtensionFilter.isNullOrBlank()) {
+        // SY -->
+        if (initialQuery.isNotBlank() || !initialExtensionFilter.isNullOrBlank() || initialCategoryId != null) {
+            // SY <--
             if (extensionFilter != null) {
                 // we're going to use custom extension filter instead
                 setSourceFilter(SourceFilter.All)
+            } /* SY --> */ else if (initialCategoryId != null) {
+                // a category filter narrows the sources
+                setSourceFilter(SourceFilter.All)
             }
+            // SY <--
             search()
         }
     }

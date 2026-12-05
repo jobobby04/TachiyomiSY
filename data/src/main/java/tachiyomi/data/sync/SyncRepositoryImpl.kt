@@ -3,7 +3,6 @@ package tachiyomi.data.sync
 import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
-import dev.zacsweers.metro.SingleIn
 import tachiyomi.data.Database
 import tachiyomi.domain.sync.repository.SyncRepository
 
@@ -21,6 +20,7 @@ class SyncRepositoryImpl(
             database.mangaQueries.resetIsSyncing()
             database.chapterQueries.resetIsSyncing()
             database.categoryQueries.resetIsSyncing()
+            database.source_categoryQueries.resetIsSyncing()
         }
     }
 

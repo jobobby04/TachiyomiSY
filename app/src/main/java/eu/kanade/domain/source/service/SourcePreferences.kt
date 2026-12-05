@@ -86,6 +86,8 @@ class SourcePreferences(
 
     val sourcesTabCategoriesFilter: Preference<Boolean> = preferenceStore.getBoolean("sources_tab_categories_filter", false)
 
+    val sourcesTabShowCategoryCounts: Preference<Boolean> = preferenceStore.getBoolean("sources_tab_category_counts", false)
+
     val sourcesTabSourcesInCategories: Preference<Set<String>> = preferenceStore.getStringSet("sources_tab_source_categories", mutableSetOf())
 
     val dataSaver: Preference<DataSaver> = preferenceStore.getEnum("data_saver", DataSaver.NONE)

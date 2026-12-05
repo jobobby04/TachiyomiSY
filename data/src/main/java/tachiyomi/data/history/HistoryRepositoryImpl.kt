@@ -15,6 +15,7 @@ import tachiyomi.data.subscribeToList
 import tachiyomi.domain.history.model.History
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.HistoryWithRelations
+import tachiyomi.domain.history.model.PendingHistoryDeletion
 import tachiyomi.domain.history.repository.HistoryRepository
 
 @Inject
@@ -57,25 +58,54 @@ class HistoryRepositoryImpl(
             .groupBy({ it.first }, { it.second })
     }
 
-    override suspend fun resetHistory(historyId: Long) {
+    override suspend fun resetHistory(
+        historyId: Long,
+        // SY -->
+        removedAtMs: Long?,
+        // SY <--
+    ) {
         try {
-            database.historyQueries.resetHistoryById(historyId)
+            // SY -->
+            database.transaction {
+                removedAtMs?.let { database.historyQueries.queuePendingHistoryDeletionByHistoryId(it, historyId) }
+                database.historyQueries.resetHistoryById(historyId)
+            }
+            // SY <--
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, throwable = e)
         }
     }
 
-    override suspend fun resetHistoryByMangaId(mangaId: Long) {
+    override suspend fun resetHistoryByMangaId(
+        mangaId: Long,
+        // SY -->
+        removedAtMs: Long?,
+        // SY <--
+    ) {
         try {
-            database.historyQueries.resetHistoryByMangaId(mangaId)
+            // SY -->
+            database.transaction {
+                removedAtMs?.let { database.historyQueries.queuePendingHistoryDeletionByMangaId(it, mangaId) }
+                database.historyQueries.resetHistoryByMangaId(mangaId)
+            }
+            // SY <--
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, throwable = e)
         }
     }
 
-    override suspend fun deleteAllHistory(): Boolean {
+    override suspend fun deleteAllHistory(
+        // SY -->
+        removedAtMs: Long?,
+        // SY <--
+    ): Boolean {
         return try {
-            database.historyQueries.removeAllHistory()
+            // SY -->
+            database.transaction {
+                removedAtMs?.let { database.historyQueries.queueAllPendingHistoryDeletions(it) }
+                database.historyQueries.removeAllHistory()
+            }
+            // SY <--
             true
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, throwable = e)
@@ -98,6 +128,26 @@ class HistoryRepositoryImpl(
         partialUpdate(*historyUpdate.toTypedArray())
     }
 
+    override suspend fun deleteHistory(chapterIds: Collection<Long>, actionTimeSeconds: Long?) {
+        database.historyQueries.deleteHistoryByChapterIds(chapterIds = chapterIds, actionTimeSeconds = actionTimeSeconds)
+    }
+
+    override suspend fun getPendingHistoryDeletions(): List<PendingHistoryDeletion> {
+        return database.historyQueries
+            .getPendingHistoryDeletions { id, sourceId, mangaUrl, chapterUrl, removedAtMs ->
+                PendingHistoryDeletion(id, sourceId, mangaUrl, chapterUrl, removedAtMs)
+            }
+            .awaitAsList()
+    }
+
+    override suspend fun clearPendingHistoryDeletion(ids: Collection<Long>) {
+        database.historyQueries.clearPendingHistoryDeletion(ids)
+    }
+
+    override suspend fun clearAllPendingHistoryDeletions() {
+        database.historyQueries.clearAllPendingHistoryDeletions()
+    }
+
     private suspend fun partialUpdate(vararg historyUpdates: HistoryUpdate) {
         try {
             database.transaction {
@@ -107,6 +157,9 @@ class HistoryRepositoryImpl(
                         readAt = historyUpdate.readAt,
                         readDuration = historyUpdate.sessionReadDuration,
                     )
+                    // SY -->
+                    database.historyQueries.deletePendingHistoryDeletionByChapterId(historyUpdate.chapterId)
+                    // SY <--
                 }
             }
         } catch (e: Exception) {

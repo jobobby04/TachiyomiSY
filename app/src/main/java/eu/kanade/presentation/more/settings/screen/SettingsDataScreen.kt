@@ -44,7 +44,6 @@ import com.journeyapps.barcodescanner.ScanOptions
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.data.StorageInfo
-import eu.kanade.presentation.more.settings.screen.data.SyncSettingsSelector
 import eu.kanade.presentation.more.settings.widget.BasePreferenceWidget
 import eu.kanade.presentation.more.settings.widget.EditTextPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.PrefsHorizontalPadding
@@ -65,7 +64,6 @@ import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
@@ -659,6 +657,7 @@ data object SettingsDataScreen : SearchableSettings {
     @Composable
     private fun getSelfHostPreferences(syncPreferences: SyncPreferences): List<Preference> {
         val scope = rememberCoroutineScope()
+        val extraHeadersEnabled by syncPreferences.clientExtraHeadersEnabled.collectAsState()
 
         val qrScanLauncher = rememberLauncherForActivityResult(ScanContract()) {
             if (it.contents != null && it.contents.isNotEmpty()) {
@@ -716,6 +715,16 @@ data object SettingsDataScreen : SearchableSettings {
                     },
                 )
             },
+            Preference.PreferenceItem.SwitchPreference(
+                preference = syncPreferences.clientExtraHeadersEnabled,
+                title = stringResource(SYMR.strings.pref_sync_use_extra_headers),
+            ),
+            Preference.PreferenceItem.EditTextPreference(
+                title = stringResource(SYMR.strings.pref_sync_extra_headers),
+                subtitle = stringResource(SYMR.strings.pref_sync_extra_headers_summ),
+                preference = syncPreferences.clientExtraHeaders,
+                visible = extraHeadersEnabled,
+            ),
         )
     }
 

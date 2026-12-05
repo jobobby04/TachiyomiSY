@@ -1,0 +1,10 @@
+-- SY-specific file
+
+CREATE TABLE pending_history_deletion(
+    id INTEGER NOT NULL PRIMARY KEY,
+    source_id INTEGER NOT NULL,
+    manga_url TEXT NOT NULL,
+    chapter_url TEXT NOT NULL,
+    removed_at_ms INTEGER NOT NULL,
+    UNIQUE(source_id, manga_url, chapter_url)
+);

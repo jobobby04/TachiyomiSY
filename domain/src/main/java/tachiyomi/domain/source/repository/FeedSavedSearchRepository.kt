@@ -30,7 +30,7 @@ interface FeedSavedSearchRepository {
 
     suspend fun delete(feedSavedSearchId: Long)
 
-    suspend fun insert(feedSavedSearch: FeedSavedSearch): Long?
+    suspend fun insert(feedSavedSearch: FeedSavedSearch): Long
 
     suspend fun insertAll(feedSavedSearch: List<FeedSavedSearch>)
 

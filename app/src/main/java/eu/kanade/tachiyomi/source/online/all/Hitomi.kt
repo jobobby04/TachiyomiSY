@@ -44,9 +44,6 @@ import java.util.Locale
 class Hitomi(
     @Assisted delegate: HttpSource,
     val context: Context,
-    override val getMangaId: MetadataSource.GetMangaId,
-    override val insertFlatMetadata: MetadataSource.InsertFlatMetadata,
-    override val getFlatMetadataById: MetadataSource.GetFlatMetadataById,
     private val galleryAdder: GalleryAdder,
 ) :
     DelegatedHttpSource(delegate),
@@ -247,7 +244,7 @@ class Hitomi(
     }
 
     override suspend fun getPagePreviewList(manga: SManga, chapters: List<SChapter>, page: Int): PagePreviewPage {
-        val metadata = fetchOrLoadMetadata(manga.id()) {
+        val metadata = fetchOrLoadMetadata(manga) {
             client.newCall(mangaDetailsRequest(manga)).awaitSuccess()
         }
         return PagePreviewPage(

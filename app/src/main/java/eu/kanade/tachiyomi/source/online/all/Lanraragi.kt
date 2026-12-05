@@ -44,9 +44,6 @@ import kotlin.time.Duration.Companion.milliseconds
 class Lanraragi(
     @Assisted delegate: HttpSource,
     val context: Context,
-    override val getMangaId: MetadataSource.GetMangaId,
-    override val insertFlatMetadata: MetadataSource.InsertFlatMetadata,
-    override val getFlatMetadataById: MetadataSource.GetFlatMetadataById,
 ) :
     DelegatedHttpSource(delegate),
     MetadataSource<LanraragiSearchMetadata, Response>,
@@ -164,7 +161,7 @@ class Lanraragi(
     )
 
     override suspend fun getPagePreviewList(manga: SManga, chapters: List<SChapter>, page: Int): PagePreviewPage {
-        val metadata = fetchOrLoadMetadata(manga.id()) {
+        val metadata = fetchOrLoadMetadata(manga) {
             client.newCall(customMangaDetailsRequest(manga)).awaitSuccess()
         }
         return PagePreviewPage(

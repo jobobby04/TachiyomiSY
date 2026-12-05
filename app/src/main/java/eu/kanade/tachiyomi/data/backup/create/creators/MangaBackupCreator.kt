@@ -2,17 +2,14 @@ package eu.kanade.tachiyomi.data.backup.create.creators
 
 import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.data.backup.create.BackupOptions
-import eu.kanade.tachiyomi.data.backup.models.BackupFlatMetadata
 import eu.kanade.tachiyomi.data.backup.models.BackupHistory
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupMergeSettings
 import eu.kanade.tachiyomi.data.backup.models.BackupMergedEntry
 import eu.kanade.tachiyomi.data.backup.models.toBackupChapter
 import eu.kanade.tachiyomi.data.backup.models.toBackupTracking
-import eu.kanade.tachiyomi.source.online.MetadataSource
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import exh.source.MERGED_SOURCE_ID
-import exh.source.getMainSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import mihon.core.common.extensions.toByteArray
@@ -20,11 +17,9 @@ import mihon.core.common.extensions.toEpochMillisOrZero
 import tachiyomi.domain.category.repository.CategoryRepository
 import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.history.repository.HistoryRepository
-import tachiyomi.domain.manga.interactor.GetFlatMetadataById
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.repository.MangaMergeRepository
 import tachiyomi.domain.manga.repository.MangaRepository
-import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.repository.TrackRepository
 
 @Inject
@@ -36,8 +31,6 @@ class MangaBackupCreator(
     private val trackRepository: TrackRepository,
     // SY -->
     private val mangaMergeRepository: MangaMergeRepository,
-    private val sourceManager: SourceManager,
-    private val getFlatMetadataById: GetFlatMetadataById,
     // SY <--
 ) {
 
@@ -97,13 +90,6 @@ class MangaBackupCreator(
                         infoMangaUrl = infoManga?.url.orEmpty(),
                         infoMangaSourceId = infoManga?.source ?: 0L,
                     )
-                }
-            }
-
-            val source = sourceManager.get(manga.source)?.getMainSource<MetadataSource<*, *>>()
-            if (source != null) {
-                getFlatMetadataById.await(manga.id)?.let { flatMetadata ->
-                    mangaObject.flatMetadata = BackupFlatMetadata.copyFrom(flatMetadata)
                 }
             }
             // SY <--

@@ -8,6 +8,9 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import exh.metadata.metadata.syMetadata
+import exh.source.EH_SOURCE_ID
+import exh.source.EXH_SOURCE_ID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.TimeZone
@@ -24,9 +27,11 @@ import tachiyomi.data.subscribeToOneOrNull
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaRemoteUpdate
+import tachiyomi.domain.manga.model.MangaTombstoneKey
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.MangaUserInfoUpdate
 import tachiyomi.domain.manga.model.MangaWithChapterCount
+import tachiyomi.domain.manga.model.RemovedManga
 import tachiyomi.domain.manga.repository.MangaRepository
 import kotlin.time.Clock
 
@@ -138,8 +143,17 @@ class MangaRepositoryImpl(
         }
     }
 
-    override suspend fun deleteNonLibraryManga(sourceIds: List<Long>, keepReadManga: Boolean) {
-        database.mangaQueries.deleteNonLibraryManga(sourceIds, keepReadManga.toLong())
+    override suspend fun deleteNonLibraryManga(
+        sourceIds: List<Long>,
+        keepReadManga: Boolean,
+    ) /* SY --> */: List<RemovedManga> /* SY <-- */ {
+        // SY -->
+        return database.mangaQueries
+            .deleteNonLibraryManga(sourceIds, keepReadManga.toLong()) { sourceId, url, lastModifiedAtSeconds ->
+                RemovedManga(MangaTombstoneKey(sourceId, url), lastModifiedAtSeconds)
+            }
+            .awaitAsList()
+        // SY <--
     }
 
     override suspend fun setMangaCategories(mangaId: Long, categoryIds: List<Long>) {
@@ -287,6 +301,7 @@ class MangaRepositoryImpl(
                         userNotes = notes,
                         // SY -->
                         remoteUrl = url,
+                        remoteMemo = memo,
                         // SY <--
                     )
                 }
@@ -365,6 +380,14 @@ class MangaRepositoryImpl(
                 )
             }
         }
+    }
+
+    override suspend fun getExhFavoriteMangaWithMetadata(): List<Manga> {
+        return (
+            database.mangaQueries.getFavoriteBySourceId(EH_SOURCE_ID, MangaMapper::mapManga).awaitAsList() +
+                database.mangaQueries.getFavoriteBySourceId(EXH_SOURCE_ID, MangaMapper::mapManga).awaitAsList()
+            )
+            .filter { it.memo.syMetadata() != null }
     }
     // SY <--
 }

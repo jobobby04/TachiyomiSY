@@ -3,11 +3,9 @@ package eu.kanade.tachiyomi.source.online
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.SManga
 import exh.metadata.metadata.RaisedSearchMetadata
-import exh.metadata.metadata.base.FlatMetadata
-import rx.Completable
-import rx.Single
-import tachiyomi.core.common.util.lang.awaitSingle
-import tachiyomi.core.common.util.lang.runAsObservable
+import exh.metadata.metadata.raiseMetadata
+import exh.metadata.metadata.syMetadata
+import exh.metadata.metadata.toMemo
 import kotlin.reflect.KClass
 
 /**
@@ -16,20 +14,6 @@ import kotlin.reflect.KClass
  * LEWD!
  */
 interface MetadataSource<M : RaisedSearchMetadata, I> : Source {
-    interface GetMangaId {
-        suspend fun awaitId(url: String, sourceId: Long): Long?
-    }
-    interface InsertFlatMetadata {
-        suspend fun await(flatMetadata: FlatMetadata)
-        suspend fun await(metadata: RaisedSearchMetadata)
-    }
-    interface GetFlatMetadataById {
-        suspend fun await(id: Long): FlatMetadata?
-    }
-    val getMangaId: GetMangaId
-    val insertFlatMetadata: InsertFlatMetadata
-    val getFlatMetadataById: GetFlatMetadataById
-
     /**
      * The class of the metadata used by this source
      */
@@ -48,71 +32,30 @@ interface MetadataSource<M : RaisedSearchMetadata, I> : Source {
     /**
      * Parses metadata from the input and then copies it into the manga
      *
-     * Will also save the metadata to the DB if possible
+     * The metadata is stored in the manga's memo
      */
-    @Suppress("DeprecatedCallableAddReplaceWith")
-    @Deprecated("Use the MangaInfo variant")
-    fun parseToMangaCompletable(manga: SManga, input: I): Completable = runAsObservable {
-        parseToManga(manga, input)
-    }.toCompletable()
-
     suspend fun parseToManga(manga: SManga, input: I): SManga {
-        val mangaId = manga.id()
-        val metadata = if (mangaId != null) {
-            val flatMetadata = getFlatMetadataById.await(mangaId)
-            flatMetadata?.raise(metaClass) ?: newMetaInstance()
-        } else {
-            newMetaInstance()
-        }
-
+        val metadata = manga.memo.syMetadata()?.raiseMetadata(metaClass) ?: newMetaInstance()
         parseIntoMetadata(metadata, input)
-        if (mangaId != null) {
-            metadata.mangaId = mangaId
-            insertFlatMetadata.await(metadata)
-        }
-
+        manga.memo = metadata.toMemo()
         return metadata.createMangaInfo(manga)
     }
 
     /**
-     * Try to first get the metadata from the DB. If the metadata is not in the DB, calls the input
-     * producer and parses the metadata from the input
+     * Try to first get the metadata from the manga's memo. If the metadata is not there, calls the
+     * input producer and parses the metadata from the input
      *
      * If the metadata needs to be parsed from the input producer, the resulting parsed metadata will
-     * also be saved to the DB.
+     * also be stored in the manga's memo
      */
-    @Suppress("DeprecatedCallableAddReplaceWith")
-    @Deprecated("use fetchOrLoadMetadata made for MangaInfo")
-    fun getOrLoadMetadata(mangaId: Long?, inputProducer: () -> Single<I>): Single<M> =
-        runAsObservable {
-            fetchOrLoadMetadata(mangaId) { inputProducer().toObservable().awaitSingle() }
-        }.toSingle()
-
-    /**
-     * Try to first get the metadata from the DB. If the metadata is not in the DB, calls the input
-     * producer and parses the metadata from the input
-     *
-     * If the metadata needs to be parsed from the input producer, the resulting parsed metadata will
-     * also be saved to the DB.
-     */
-    suspend fun fetchOrLoadMetadata(mangaId: Long?, inputProducer: suspend () -> I): M {
-        val meta = if (mangaId != null) {
-            val flatMetadata = getFlatMetadataById.await(mangaId)
-            flatMetadata?.raise(metaClass)
-        } else {
-            null
-        }
+    suspend fun fetchOrLoadMetadata(manga: SManga, inputProducer: suspend () -> I): M {
+        val meta = manga.memo.syMetadata()?.raiseMetadata(metaClass)
 
         return meta ?: inputProducer().let { input ->
             val newMeta = newMetaInstance()
             parseIntoMetadata(newMeta, input)
-            if (mangaId != null) {
-                newMeta.mangaId = mangaId
-                insertFlatMetadata.await(newMeta)
-            }
+            manga.memo = newMeta.toMemo()
             newMeta
         }
     }
-
-    suspend fun SManga.id() = getMangaId.awaitId(url, id)
 }

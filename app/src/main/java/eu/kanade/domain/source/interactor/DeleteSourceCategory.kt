@@ -1,20 +1,21 @@
 package eu.kanade.domain.source.interactor
 
 import dev.zacsweers.metro.Inject
-import eu.kanade.domain.source.service.SourcePreferences
-import tachiyomi.core.common.preference.getAndSet
-import tachiyomi.core.common.preference.minusAssign
+import kotlinx.coroutines.flow.first
+import tachiyomi.domain.source.repository.SourceCategoryRepository
 
 /**
  * SY-specific file
  */
 @Inject
-class DeleteSourceCategory(private val preferences: SourcePreferences) {
+class DeleteSourceCategory(
+    private val repository: SourceCategoryRepository,
+) {
 
-    fun await(category: String) {
-        preferences.sourcesTabSourcesInCategories.getAndSet { sourcesInCategories ->
-            sourcesInCategories.filterNot { it.substringAfter("|") == category }.toSet()
-        }
-        preferences.sourcesTabCategories -= category
+    suspend fun await(category: String) {
+        val id = repository.getCategoriesAsFlow().first()
+            .firstOrNull { it.name.equals(category, ignoreCase = true) }?.id
+            ?: return
+        repository.delete(id)
     }
 }

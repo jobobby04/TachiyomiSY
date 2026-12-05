@@ -1,38 +1,28 @@
 package eu.kanade.domain.source.interactor
 
 import dev.zacsweers.metro.Inject
-import eu.kanade.domain.source.service.SourcePreferences
-import tachiyomi.core.common.preference.getAndSet
+import kotlinx.coroutines.flow.first
+import tachiyomi.domain.source.repository.SourceCategoryRepository
 
 /**
  * SY-specific file
  */
 @Inject
 class RenameSourceCategory(
-    private val preferences: SourcePreferences,
-    private val createSourceCategory: CreateSourceCategory,
+    private val repository: SourceCategoryRepository,
 ) {
 
-    fun await(categoryOld: String, categoryNew: String): CreateSourceCategory.Result {
-        when (val result = createSourceCategory.await(categoryNew)) {
-            CreateSourceCategory.Result.InvalidName -> return result
-            CreateSourceCategory.Result.Success -> {}
-        }
+    suspend fun await(categoryOld: String, categoryNew: String): CreateSourceCategory.Result {
+        val newName = categoryNew.trim()
+        if (newName.isEmpty()) return CreateSourceCategory.Result.InvalidName
 
-        preferences.sourcesTabSourcesInCategories.getAndSet { sourcesInCategories ->
-            sourcesInCategories.map {
-                val index = it.indexOf('|')
-                if (index != -1 && it.substring(index + 1) == categoryOld) {
-                    it.substring(0, index + 1) + categoryNew
-                } else {
-                    it
-                }
-            }.toSet()
-        }
-        preferences.sourcesTabCategories.getAndSet {
-            it.minus(categoryOld).plus(categoryNew)
-        }
+        val categories = repository.getCategoriesAsFlow().first()
+        val oldId = categories.firstOrNull { it.name.equals(categoryOld, ignoreCase = true) }?.id
+            ?: return CreateSourceCategory.Result.InvalidName
+        val duplicate = categories.any { it.id != oldId && it.name.equals(newName, ignoreCase = true) }
+        if (duplicate) return CreateSourceCategory.Result.InvalidName
 
+        repository.rename(oldId, newName)
         return CreateSourceCategory.Result.Success
     }
 }

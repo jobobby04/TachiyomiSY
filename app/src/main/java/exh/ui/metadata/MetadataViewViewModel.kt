@@ -11,13 +11,14 @@ import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactory
 import dev.zacsweers.metrox.viewmodel.ManualViewModelAssistedFactoryKey
 import eu.kanade.tachiyomi.source.online.MetadataSource
 import exh.metadata.metadata.RaisedSearchMetadata
+import exh.metadata.metadata.raiseMetadata
+import exh.metadata.metadata.syMetadata
 import exh.source.getMainSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import tachiyomi.domain.manga.interactor.GetFlatMetadataById
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
@@ -29,7 +30,6 @@ import tachiyomi.domain.source.service.SourceManager
 class MetadataViewViewModel(
     @Assisted val mangaId: Long,
     @Assisted val sourceId: Long,
-    private val getFlatMetadataById: GetFlatMetadataById,
     private val sourceManager: SourceManager,
     private val getManga: GetManga,
 ) : ViewModel() {
@@ -49,19 +49,18 @@ class MetadataViewViewModel(
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
-            _manga.value = getManga.await(mangaId)
-        }
+            val manga = getManga.await(mangaId)
+            _manga.value = manga
 
-        viewModelScope.launch(Dispatchers.IO) {
             val metadataSource = sourceManager.get(sourceId)?.getMainSource<MetadataSource<*, *>>()
             if (metadataSource == null) {
                 state.value = MetadataViewState.SourceNotFound
                 return@launch
             }
 
-            state.value = when (val flatMetadata = getFlatMetadataById.await(mangaId)) {
+            state.value = when (val meta = manga?.memo?.syMetadata()?.raiseMetadata(metadataSource.metaClass)) {
                 null -> MetadataViewState.MetadataNotFound
-                else -> MetadataViewState.Success(flatMetadata.raise(metadataSource.metaClass))
+                else -> MetadataViewState.Success(meta)
             }
         }
     }

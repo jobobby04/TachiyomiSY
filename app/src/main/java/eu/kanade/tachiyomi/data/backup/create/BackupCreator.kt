@@ -15,6 +15,7 @@ import eu.kanade.tachiyomi.data.backup.create.creators.FeedBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.PreferenceBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.SavedSearchBackupCreator
+import eu.kanade.tachiyomi.data.backup.create.creators.SourceCategoriesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.SourcesBackupCreator
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
@@ -24,6 +25,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupSavedSearch
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
+import eu.kanade.tachiyomi.data.backup.models.BackupSourceCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -63,6 +65,7 @@ class BackupCreator(
     // SY -->
     private val savedSearchBackupCreator: SavedSearchBackupCreator,
     private val feedBackupCreator: FeedBackupCreator,
+    private val sourceCategoriesBackupCreator: SourceCategoriesBackupCreator,
     private val getMergedManga: GetMergedManga,
     // SY <--
 ) {
@@ -128,6 +131,7 @@ class BackupCreator(
                             // SY -->
                             backupSavedSearches = backupSavedSearches(options),
                             backupFeeds = backupFeeds(options),
+                            backupSourceCategories = backupSourceCategories(options),
                             // SY <--
                         ),
                     )
@@ -197,6 +201,12 @@ class BackupCreator(
         if (!options.savedSearches) return emptyList()
 
         return feedBackupCreator()
+    }
+
+    suspend fun backupSourceCategories(options: BackupOptions): List<BackupSourceCategory> {
+        if (!options.sourceCategories) return emptyList()
+
+        return sourceCategoriesBackupCreator()
     }
     // SY <--
 

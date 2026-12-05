@@ -30,6 +30,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import mihon.domain.manga.model.toDomainManga
 import tachiyomi.data.source.NoResultsException
@@ -40,7 +41,6 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 import tachiyomi.domain.track.model.Track
-import java.io.Serializable
 import java.util.Collections
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -176,10 +176,16 @@ class RecommendationSearchHelper(
                         .entries
                         // Sort by occurrences desc
                         .sortedByDescending(Map.Entry<String, Int>::value)
-                        // Resolve SManga instances from URL keys
-                        .associate { (url, count) ->
+                        // Rebuild plain results from the URL keys
+                        .map { (url, count) ->
                             val manga = it.value.results.first { manga -> manga.url == url }
-                            manga to count
+                            RankedManga(
+                                url = url,
+                                title = manga.title,
+                                thumbnailUrl = manga.thumbnail_url,
+                                rank = count,
+                                initialized = manga.initialized,
+                            )
                         },
                 )
             }
@@ -242,15 +248,30 @@ class RecommendationSearchHelper(
 // Contains the search results for a single source
 private typealias SearchResults = Results<MutableList<SManga>>
 
-// Contains the ranked search results for a single source
-typealias RankedSearchResults = Results<Map<SManga, Int>>
-
 data class Results<T>(
     val recSourceName: String,
     @StringRes val recSourceCategoryResId: Int,
     val recAssociatedSourceId: Long?,
     val results: T,
-) : Serializable
+)
+
+// Contains the ranked search results for a single source
+@Serializable
+data class RankedSearchResults(
+    val recSourceName: String,
+    @StringRes val recSourceCategoryResId: Int,
+    val recAssociatedSourceId: Long?,
+    val results: List<RankedManga>,
+)
+
+@Serializable
+data class RankedManga(
+    val url: String,
+    val title: String,
+    val thumbnailUrl: String?,
+    val rank: Int,
+    val initialized: Boolean,
+)
 
 sealed interface SearchStatus {
     data object Idle : SearchStatus

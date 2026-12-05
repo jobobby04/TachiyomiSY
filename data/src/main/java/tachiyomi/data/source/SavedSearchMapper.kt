@@ -12,6 +12,7 @@ object SavedSearchMapper {
         name: String,
         query: String?,
         filtersJson: String?,
+        searchOrder: Long,
     ): SavedSearch {
         return SavedSearch(
             id = id,

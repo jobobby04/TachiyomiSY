@@ -19,6 +19,8 @@ import logcat.LogPriority
 import logcat.logcat
 import org.apache.http.HttpStatus
 import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.domain.history.repository.HistoryRepository
+import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.i18n.MR
 import kotlin.time.Clock
 
@@ -32,7 +34,11 @@ class SyncYomiSyncService(
     private val notifier: SyncNotifier,
 
     private val protoBuf: ProtoBuf,
+    private val mangaRepository: MangaRepository,
+    private val historyRepository: HistoryRepository,
 ) : SyncService(context, json, syncPreferences) {
+
+    private val server = syncPreferences.syncServer()
 
     private val api by lazy {
         SyncYomiApi(
@@ -43,8 +49,16 @@ class SyncYomiSyncService(
             deviceName = Build.MODEL,
             protoBuf = protoBuf,
             json = json,
+            extraHeadersEnabled = syncPreferences.clientExtraHeadersEnabled.get(),
+            extraHeaders = syncPreferences.clientExtraHeaders.get(),
         )
     }
+
+    private val deletionUpload by lazy {
+        DeletionUpload(api, syncPreferences, mangaRepository, historyRepository, server)
+    }
+
+    private val categoryDeletions = MergeCategoryDeletions(syncPreferences, server)
 
     @Serializable
     private data class SyncEvent(
@@ -84,12 +98,12 @@ class SyncYomiSyncService(
             logcat(LogPriority.ERROR) { "Error syncing: ${e.message}" }
             notifier.showSyncError(e.message)
             reportSyncEvent(SyncEventStatus.SYNC_ERROR, e.message)
-            return SyncResult(null, changed = false, protocolV2 = v2)
+            return SyncResult(null, changed = false, protocolV2 = v2, failure = e)
         } catch (e: OutOfMemoryError) {
             logcat(LogPriority.ERROR) { "Out of memory while syncing" }
             notifier.showSyncError("Not enough memory to sync this library")
             reportSyncEvent(SyncEventStatus.SYNC_ERROR, "OutOfMemoryError")
-            return SyncResult(null, changed = false, protocolV2 = v2)
+            return SyncResult(null, changed = false, protocolV2 = v2, failure = e)
         }
     }
 
@@ -131,16 +145,17 @@ class SyncYomiSyncService(
     private suspend fun doSyncV2(syncData: SyncData, full: Boolean): SyncResult {
         val backup = syncData.backup ?: return SyncResult(null, changed = false, protocolV2 = true)
 
-        submitDeletedChapters()
+        deletionUpload.submit()
 
-        val pendingDeleted = syncPreferences.pendingDeletedCategoryUids.get()
+        val pendingCategories = categoryDeletions.pending()
         val answer = try {
             api.merge(
                 MergeRequest(
                     backup = backup,
                     cursor = syncPreferences.syncCursor.get(),
                     full = full,
-                    deletedCategories = pendingDeleted,
+                    deletedCategories = pendingCategories.categoryUids,
+                    deletedSourceCategories = pendingCategories.sourceCategoryUids,
                 ),
             )
         } catch (e: SyncYomiException) {
@@ -154,7 +169,7 @@ class SyncYomiSyncService(
 
         syncPreferences.recordUnappliedMergeAnswer(cursor)
         // Only drop the uids we actually sent; a category deleted during the request stays pending.
-        syncPreferences.forgetDeletedCategories(pendingDeleted)
+        categoryDeletions.forget(pendingCategories)
         if (full) {
             syncPreferences.lastFullSync.set(Clock.System.now().toEpochMilliseconds())
         }
@@ -276,25 +291,5 @@ class SyncYomiSyncService(
                 logcat(LogPriority.ERROR) { "Failed to report sync event: ${e.message}" }
             }
         }
-    }
-
-    private suspend fun submitDeletedChapters() {
-        val sent = syncPreferences.pendingDeletedChapterKeys.get()
-        if (sent.isEmpty()) return
-
-        val answer = try {
-            api.postDeletedChapters(sent)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            logcat(LogPriority.WARN) { "SyncYomi v2 deletions not sent: ${e.message}" }
-            return
-        }
-        if (!answer.isSuccessful) {
-            logcat(LogPriority.WARN) { "SyncYomi v2 deletions not applied: ${answer.code}" }
-            return
-        }
-        syncPreferences.forgetDeletedChapters(sent)
-        logcat(LogPriority.DEBUG) { "SyncYomi v2 deletions applied: ${sent.size} keys" }
     }
 }

@@ -14,6 +14,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupSavedSearch
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
+import eu.kanade.tachiyomi.data.backup.models.BackupSourceCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
 import eu.kanade.tachiyomi.data.backup.restore.restorers.CategoriesRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.ExtensionStoreRestorer
@@ -21,6 +22,7 @@ import eu.kanade.tachiyomi.data.backup.restore.restorers.FeedRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.PreferenceRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.SavedSearchRestorer
+import eu.kanade.tachiyomi.data.backup.restore.restorers.SourceCategoriesRestorer
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
 import exh.source.MERGED_SOURCE_ID
@@ -66,12 +68,14 @@ class BackupRestorer(
     private val feedRestorer: FeedRestorer,
     private val categoriesRestorerFactory: CategoriesRestorer.Factory,
     private val mangaRestorerFactory: MangaRestorer.Factory,
+    private val sourceCategoriesRestorerFactory: SourceCategoriesRestorer.Factory,
     // SY <--
 ) {
 
     // SY -->
     private val categoriesRestorer = categoriesRestorerFactory.create(isSync)
     private val mangaRestorer = mangaRestorerFactory.create(isSync)
+    private val sourceCategoriesRestorer = sourceCategoriesRestorerFactory.create(isSync)
     // SY <--
 
     @AssistedFactory
@@ -133,6 +137,9 @@ class BackupRestorer(
         if (options.savedSearches) {
             restoreAmount += 1
         }
+        if (options.sourceCategories) {
+            restoreAmount += 1
+        }
         // SY <--
         if (options.appSettings) {
             restoreAmount += 1
@@ -156,6 +163,9 @@ class BackupRestorer(
                     backup.backupSavedSearches,
                     backup.backupFeeds,
                 )
+            }
+            if (options.sourceCategories) {
+                restoreSourceCategories(backup.backupSourceCategories)
             }
             // SY <--
             if (options.appSettings) {
@@ -213,11 +223,28 @@ class BackupRestorer(
     ) = launch {
         ensureActive()
         savedSearchRestorer.restoreSavedSearches(backupSavedSearches)
-        feedRestorer.restoreFeeds(backupFeeds)
+        feedRestorer.restoreFeeds(backupFeeds).forEach {
+            errors.add(Date() to "Skipped feed: ${it.source} ${if (it.global) "global" else "source"} ${it.savedSearchName} (saved search not found)")
+        }
 
         val progress = restoreProgress.incrementAndFetch()
         notifier.showRestoreProgress(
             context.stringResource(SYMR.strings.saved_searches),
+            progress,
+            restoreAmount,
+            isSync,
+        )
+    }
+    // SY <--
+
+    // SY -->
+    private fun CoroutineScope.restoreSourceCategories(backupSourceCategories: List<BackupSourceCategory>) = launch {
+        ensureActive()
+        sourceCategoriesRestorer(backupSourceCategories)
+
+        val progress = restoreProgress.incrementAndFetch()
+        notifier.showRestoreProgress(
+            context.stringResource(SYMR.strings.source_categories),
             progress,
             restoreAmount,
             isSync,

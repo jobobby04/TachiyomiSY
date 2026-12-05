@@ -1,8 +1,8 @@
 package mihon.feature.library
 
 import eu.kanade.tachiyomi.ui.library.LibraryItem
-import exh.metadata.sql.models.SearchTag
-import exh.metadata.sql.models.SearchTitle
+import exh.metadata.metadata.base.RaisedTag
+import exh.metadata.metadata.base.RaisedTitle
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -162,8 +162,8 @@ private fun ComparisonQueryNode.matches(item: LibraryItem): Boolean {
  * Data outside of [LibraryItem] that SY searches through: metadata tags and titles, and tracker names and statuses.
  */
 class LibrarySearchExtras(
-    val searchTags: List<SearchTag> = emptyList(),
-    val searchTitles: List<SearchTitle> = emptyList(),
+    val searchTags: List<RaisedTag> = emptyList(),
+    val searchTitles: List<RaisedTitle> = emptyList(),
     val trackMatches: (String) -> Boolean = { false },
 ) {
     fun matchesGeneral(item: LibraryItem, value: String): Boolean {

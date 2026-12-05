@@ -37,6 +37,9 @@ import eu.kanade.tachiyomi.util.removeCovers
 import exh.favorites.FavoritesSyncHelper
 import exh.md.utils.FollowStatus
 import exh.md.utils.MdUtil
+import exh.metadata.metadata.base.RaisedTag
+import exh.metadata.metadata.base.RaisedTitle
+import exh.metadata.metadata.syMetadataTagsTitles
 import exh.recs.batch.RecommendationSearchHelper
 import exh.source.EH_SOURCE_ID
 import exh.source.ExhPreferences
@@ -98,12 +101,9 @@ import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.library.model.LibrarySort
 import tachiyomi.domain.library.model.sort
 import tachiyomi.domain.library.service.LibraryPreferences
-import tachiyomi.domain.manga.interactor.GetIdsOfFavoriteMangaWithMetadata
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.GetMergedManga
 import tachiyomi.domain.manga.interactor.GetMergedMangaById
-import tachiyomi.domain.manga.interactor.GetSearchTags
-import tachiyomi.domain.manga.interactor.GetSearchTitles
 import tachiyomi.domain.manga.interactor.SetMangaUserInfo
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
@@ -148,9 +148,6 @@ class LibraryViewModel(
     private val getMergedMangaById: GetMergedMangaById,
     private val getMergedManga: GetMergedManga,
     private val getTracks: GetTracks,
-    private val getIdsOfFavoriteMangaWithMetadata: GetIdsOfFavoriteMangaWithMetadata,
-    private val getSearchTags: GetSearchTags,
-    private val getSearchTitles: GetSearchTitles,
     private val setMangaUserInfo: SetMangaUserInfo,
     private val getMergedChaptersByMangaId: GetMergedChaptersByMangaId,
     private val smartSearchMerge: SmartSearchMerge,
@@ -1032,20 +1029,22 @@ class LibraryViewModel(
     ): List<LibraryItem> {
         if (unfiltered.isEmpty()) return unfiltered
         val queryNode = QueryNode.from(query)
-        val mangaWithMetaIds = getIdsOfFavoriteMangaWithMetadata.await()
         val tracks = if (loggedInTrackServices.isNotEmpty()) {
             getTracks.await().groupBy { it.mangaId }
         } else {
             emptyMap()
         }
         return unfiltered.asFlow().cancellable().filter { item ->
-            val mangaId = item.libraryManga.manga.id
-            val hasMetadata = isMetadataSource(item.libraryManga.manga.source) &&
-                mangaWithMetaIds.binarySearch(mangaId) >= 0
-            val mangaTracks = tracks[mangaId]
+            val manga = item.libraryManga.manga
+            val (searchTags, searchTitles) = if (isMetadataSource(manga.source)) {
+                manga.memo.syMetadataTagsTitles()
+            } else {
+                emptyList<RaisedTag>() to emptyList<RaisedTitle>()
+            }
+            val mangaTracks = tracks[manga.id]
             val extras = LibrarySearchExtras(
-                searchTags = if (hasMetadata) getSearchTags.await(mangaId) else emptyList(),
-                searchTitles = if (hasMetadata) getSearchTitles.await(mangaId) else emptyList(),
+                searchTags = searchTags,
+                searchTitles = searchTitles,
                 trackMatches = { mangaTracks != null && filterTracks(it, mangaTracks, context) },
             )
             queryNode.matches(item, extras)

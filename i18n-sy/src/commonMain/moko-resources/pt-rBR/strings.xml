@@ -221,8 +221,8 @@
     <string name="merge">Juntar</string>
     <string name="merge_with_another_source">Juntar Com Outra</string>
     <!-- Manga Info Edit -->
-    <string name="reset_tags">Redefinir Tags</string>
-    <string name="add_tag">Adicionar Tag</string>
+    <string name="reset_tags">Redefinir tags</string>
+    <string name="add_tag">Adicionar tag</string>
     <!-- Browse -->
     <!-- Sources Tab -->
     <string name="find_in_another_source">Procurar em outra fonte</string>
@@ -357,7 +357,7 @@
     <string name="id">Id</string>
     <string name="token">Token</string>
     <string name="is_exhentai_gallery">Galeria Exhentai</string>
-    <string name="thumbnail_url">Url miniatura</string>
+    <string name="thumbnail_url">URL miniatura</string>
     <string name="genre">Gênero</string>
     <string name="date_posted">Data enviado</string>
     <string name="page_count">Total páginas</string>
@@ -545,7 +545,7 @@
     <string name="feed_add">Adicionar %1$s ao feed?</string>
     <string name="delete_tag">Excluir tag</string>
     <string name="too_many_in_feed">Muitas fontes no seu feed, não é possível adicionar mais de 10</string>
-    <string name="rec_hide_library_entries">Ocultar resultados já existentes em sua biblioteca</string>
+    <string name="rec_hide_library_entries">Ocultar entradas em biblioteca</string>
     <string name="scan_qr_code">Escanear um código QR</string>
     <string name="rec_common_recommendations">Recomendações comuns</string>
     <string name="rec_search_short">Encontre recomendações</string>
@@ -593,4 +593,13 @@
     <string name="merge_dedupe_highest">Mais alto</string>
     <string name="merge_dedupe_keep_all_summary">Mostre todos os capítulos de cada entrada, ordenados pela prioridade da entrada.</string>
     <string name="merge_drag_to_set_priority">Segure para definir prioridade</string>
+    <string name="eh_autoscroll_gestures">Gestos de rolagem automática</string>
+    <string name="eh_autoscroll_gesture_toasts">Mensagens flutuantes dos gestos</string>
+    <string name="remove_merged_entries">Remover entradas da biblioteca</string>
+    <string name="collate_tags">Organizar tags</string>
+    <string name="source_value_hint">Fonte: %1$s</string>
+    <string name="action_sort_feed">Ordenar feed</string>
+    <string name="rec_search_in">Pesquisar em</string>
+    <string name="rec_sources_summary">Fonte de cada entrada</string>
+    <string name="disowned">Rejeitado</string>
 </resources>

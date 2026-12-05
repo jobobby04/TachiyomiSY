@@ -1,6 +1,5 @@
 package tachiyomi.domain.backup.model
 
-import exh.metadata.metadata.base.FlatMetadata
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.track.model.Track
@@ -16,7 +15,6 @@ data class RestoredManga(
     // SY -->
     val mergedEntries: List<RestoredMergedEntry> = emptyList(),
     val mergeSettings: RestoredMergeSettings? = null,
-    val flatMetadata: FlatMetadata? = null,
     // SY <--
 )
 

@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="cleanup_done">
+        <item quantity="one">Чистењето заврши. Отстранета е %d папка</item>
+        <item quantity="other">Чистењето заврши. Отстранети се %d папки</item>
+    </plurals>
+    <plurals name="num_lock_times">
+        <item quantity="one">%d време на заклучување</item>
+        <item quantity="other">%d времиња на заклучување</item>
+    </plurals>
+    <plurals name="eh_retry_toast">
+        <item quantity="zero">Retrying 0 failed pages…</item>
+        <item quantity="one">Повторен обид за %1$d неуспешна страница…</item>
+        <item quantity="other">Повторен обид за %1$d неуспешни страници…</item>
+    </plurals>
+    <plurals name="pref_tag_sorting_desc">
+        <item quantity="zero">No tags in sorting list. This adds a option in the library to sort by a priority based tag list, which means entries will be sorted in a way to prioritise the ones with the tags you want</item>
+        <item quantity="one">%1$d ознака во списокот за подредување. Ова додава опција во библиотеката за подредување според список ознаки со приоритет, што значи дека предност ќе имаат насловите со ознаките што ги сакате</item>
+        <item quantity="other">%1$d ознаки во списокот за подредување. Ова додава опција во библиотеката за подредување според список ознаки со приоритет, што значи дека предност ќе имаат насловите со ознаките што ги сакате</item>
+    </plurals>
+    <plurals name="num_pages">
+        <item quantity="one">%1$d страница</item>
+        <item quantity="other">%1$d страници</item>
+    </plurals>
+    <plurals name="num_favorites">
+        <item quantity="one">%1$s омилен</item>
+        <item quantity="other">%1$s омилени</item>
+    </plurals>
+    <plurals name="num_views">
+        <item quantity="one">%1$s преглед</item>
+        <item quantity="other">%1$s прегледи</item>
+    </plurals>
+    <plurals name="browse_language_and_pages">
+        <item quantity="one">%2$s, %1$d страница</item>
+        <item quantity="other">%2$s, %1$d страници</item>
+    </plurals>
+    <plurals name="humanize_year">
+        <item quantity="one">пред %1$d година</item>
+        <item quantity="other">пред %1$d години</item>
+    </plurals>
+    <plurals name="humanize_day">
+        <item quantity="one">пред %1$d ден</item>
+        <item quantity="other">пред %1$d дена</item>
+    </plurals>
+    <plurals name="humanize_month">
+        <item quantity="one">пред %1$d месец</item>
+        <item quantity="other">пред %1$d месеци</item>
+    </plurals>
+    <plurals name="humanize_week">
+        <item quantity="one">пред %1$d недела</item>
+        <item quantity="other">пред %1$d недели</item>
+    </plurals>
+    <plurals name="humanize_hour">
+        <item quantity="one">пред %1$d час</item>
+        <item quantity="other">пред %1$d часа</item>
+    </plurals>
+    <plurals name="humanize_second">
+        <item quantity="one">пред %1$d секунда</item>
+        <item quantity="other">пред %1$d секунди</item>
+    </plurals>
+    <plurals name="humanize_minute">
+        <item quantity="one">пред %1$d минута</item>
+        <item quantity="other">пред %1$d минути</item>
+    </plurals>
+    <plurals name="row_count">
+        <item quantity="one">%d ред</item>
+        <item quantity="other">%d реда</item>
+    </plurals>
+    <plurals name="rec_selected_entries">
+        <item quantity="one">За %d избран наслов</item>
+        <item quantity="other">За %d избрани наслови</item>
+    </plurals>
+</resources>

@@ -52,6 +52,8 @@ internal class HttpAnswer(val code: Int, val headers: Headers, val body: ByteArr
 
 private fun Throwable.causedByOutOfMemory(): Boolean = generateSequence(this) { it.cause }.any { it is OutOfMemoryError }
 
+internal fun Throwable.isTransientNetworkFailure(): Boolean = this is IOException && !causedByOutOfMemory()
+
 internal class RetryingHttp(
     private val client: OkHttpClient,
     private val delays: List<Duration> = RETRY_DELAYS,
@@ -64,7 +66,7 @@ internal class RetryingHttp(
             val attempt = try {
                 Result.success(sendOnce(request, callTimeout, bodyLimit))
             } catch (e: IOException) {
-                if (e.causedByOutOfMemory()) throw e
+                if (!e.isTransientNetworkFailure()) throw e
                 Result.failure(e)
             }
             val retryable = attempt.isFailure || attempt.getOrThrow().isServerError

@@ -12,6 +12,7 @@ import tachiyomi.core.common.preference.PreferenceStore
 import kotlin.math.roundToInt
 
 /**
+ * SY-specific file
  * Moves SY's auto scroll interval to Mihon's auto scroll, and shows its controls to anyone who set up SY's.
  */
 @Inject

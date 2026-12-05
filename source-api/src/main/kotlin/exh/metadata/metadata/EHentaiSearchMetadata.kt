@@ -18,15 +18,11 @@ import java.time.ZonedDateTime
  */
 @Serializable
 class EHentaiSearchMetadata : RaisedSearchMetadata() {
-    var gId: String?
-        get() = indexedExtra
-        set(value) {
-            indexedExtra = value
-        }
-
+    var gId: String? = null
     var gToken: String? = null
     var exh: Boolean? = null
     var thumbnailUrl: String? = null
+    var uploader: String? = null
 
     var title by titleDelegate(TITLE_TYPE_TITLE)
     var altTitle by titleDelegate(TITLE_TYPE_ALT_TITLE)

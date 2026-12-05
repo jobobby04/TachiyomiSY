@@ -18,6 +18,7 @@ data class BackupOptions(
     // SY -->
     val customInfo: Boolean = true,
     val savedSearches: Boolean = true,
+    val sourceCategories: Boolean = true,
     // SY <--
 ) {
 
@@ -35,11 +36,12 @@ data class BackupOptions(
         // SY -->
         customInfo,
         savedSearches,
+        sourceCategories,
         // SY <--
     )
 
     fun canCreate() =
-        libraryEntries || categories || appSettings || extensionStores || sourceSettings /* SY --> */ || savedSearches /* SY <-- */
+        libraryEntries || categories || appSettings || extensionStores || sourceSettings /* SY --> */ || savedSearches || sourceCategories /* SY <-- */
 
     companion object {
         val libraryOptions = listOf(
@@ -89,6 +91,11 @@ data class BackupOptions(
                 getter = BackupOptions::savedSearches,
                 setter = { options, enabled -> options.copy(savedSearches = enabled) },
             ),
+            Entry(
+                label = SYMR.strings.source_categories,
+                getter = BackupOptions::sourceCategories,
+                setter = { options, enabled -> options.copy(sourceCategories = enabled) },
+            ),
             // SY <--
         )
 
@@ -130,6 +137,7 @@ data class BackupOptions(
             // SY -->
             customInfo = array[10],
             savedSearches = array[11],
+            sourceCategories = array[12],
             // SY <--
         )
     }

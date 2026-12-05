@@ -35,6 +35,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metrox.viewmodel.ViewModelKey
 import dev.zacsweers.metrox.viewmodel.metroViewModel
+import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.presentation.browse.components.SourceIcon
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
@@ -228,6 +229,9 @@ class ClearDatabaseViewModel(
     private val mangaRepository: MangaRepository,
     private val historyRepository: HistoryRepository,
     private val getSourcesWithNonLibraryManga: GetSourcesWithNonLibraryManga,
+    // SY -->
+    private val syncPreferences: SyncPreferences,
+    // SY <--
     @AppCoroutineScope private val appScope: CoroutineScope,
 ) : ViewModel() {
 
@@ -253,7 +257,10 @@ class ClearDatabaseViewModel(
         val state = state.value as? State.Ready ?: return
         // Finishes even if the screen is left while it runs
         appScope.launch {
-            mangaRepository.deleteNonLibraryManga(state.selection, keepReadManga)
+            // SY -->
+            val removed = mangaRepository.deleteNonLibraryManga(state.selection, keepReadManga)
+            syncPreferences.rememberDeletedManga(removed)
+            // SY <--
             historyRepository.deleteResetHistory()
         }.join()
     }

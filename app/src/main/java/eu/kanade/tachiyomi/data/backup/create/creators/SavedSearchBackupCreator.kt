@@ -2,7 +2,7 @@ package eu.kanade.tachiyomi.data.backup.create.creators
 
 import dev.zacsweers.metro.Inject
 import eu.kanade.tachiyomi.data.backup.models.BackupSavedSearch
-import tachiyomi.domain.search.repository.SavedSearchRepository
+import tachiyomi.domain.source.repository.SavedSearchRepository
 
 /**
  * SY-specific file

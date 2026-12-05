@@ -13,7 +13,6 @@ import exh.recs.batch.RankedSearchResults
 import exh.recs.components.RecommendsScreen
 import exh.recs.sources.StaticResultPagingSource
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.Transient
 import mihon.core.navigation.LocalNavigator
 import mihon.core.navigation.MangaRoute
 import mihon.core.navigation.SmartSearchConfig
@@ -85,7 +84,6 @@ fun RecommendsScreen(args: RecommendsArgs) {
     )
 }
 
-// SY: the merged results can't be saved with the back stack, so a restored route shows none
 @Serializable
 sealed interface RecommendsArgs {
     @Serializable
@@ -93,7 +91,7 @@ sealed interface RecommendsArgs {
 
     @Serializable
     data class MergedSourceMangas(
-        @Transient val mergedResults: List<RankedSearchResults> = emptyList(),
+        val mergedResults: List<RankedSearchResults> = emptyList(),
     ) : RecommendsArgs
 }
 

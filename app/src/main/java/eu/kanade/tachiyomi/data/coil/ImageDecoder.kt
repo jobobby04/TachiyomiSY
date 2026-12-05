@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.data.coil
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import androidx.core.graphics.createBitmap
@@ -19,7 +18,6 @@ import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.util.storage.CbzCrypto
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import mihon.app.di.appGraph
 import mihon.core.archive.ArchiveReader
 import mihon.core.archive.archiveReader
 import okio.BufferedSource

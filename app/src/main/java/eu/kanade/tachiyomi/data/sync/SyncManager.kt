@@ -16,7 +16,10 @@ import eu.kanade.tachiyomi.data.sync.service.GoogleDriveSyncService
 import eu.kanade.tachiyomi.data.sync.service.SyncData
 import eu.kanade.tachiyomi.data.sync.service.SyncResult
 import eu.kanade.tachiyomi.data.sync.service.SyncYomiSyncService
+import eu.kanade.tachiyomi.data.sync.service.hasNothingNew
 import eu.kanade.tachiyomi.util.system.workManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -31,6 +34,7 @@ import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.repository.MangaRepository
+import tachiyomi.domain.source.repository.SourceCategoryRepository
 import tachiyomi.domain.sync.repository.SyncRepository
 import java.io.File
 import java.io.IOException
@@ -60,6 +64,8 @@ class SyncManager(
     private val backupCreatorFactory: BackupCreator.Factory,
     private val notifier: SyncNotifier,
     private val mangaRestorerFactory: MangaRestorer.Factory,
+    private val sourceCategoryRepository: SourceCategoryRepository,
+    private val pendingTombstones: PendingTombstones,
     private val chapterActions: SyncChapterActions,
 ) {
     private val backupCreator: BackupCreator = backupCreatorFactory.create(false)
@@ -82,7 +88,7 @@ class SyncManager(
      * This function retrieves local data (favorites, manga, extensions, and categories)
      * from the database using the BackupManager, then synchronizes the data with a sync service.
      */
-    suspend fun syncData() {
+    suspend fun syncData(): SyncOutcome {
         // Epoch seconds. Everything modified before this instant is in this upload; the next delta starts here.
         val syncStart = Clock.System.now().epochSeconds
 
@@ -102,11 +108,10 @@ class SyncManager(
             sourceSettings = syncOptions.sourceSettings,
             privateSettings = syncOptions.privateSettings,
 
-            // SY -->
             customInfo = syncOptions.customInfo,
             readEntries = syncOptions.readEntries,
             savedSearches = syncOptions.savedSearches,
-            // SY <--
+            sourceCategories = syncOptions.sourceCategories,
         )
 
         // Handle sync based on the selected service
@@ -118,6 +123,8 @@ class SyncManager(
                     syncPreferences,
                     notifier,
                     protoBuf,
+                    mangaRepository,
+                    historyRepository,
                 )
             }
 
@@ -135,10 +142,13 @@ class SyncManager(
         val full = try {
             syncService?.needsFullSync() ?: true
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             logcat(LogPriority.ERROR, e) { "Failed to probe sync server" }
             notifier.showSyncError(e.message)
-            return
+            return outcomeOf(e)
         }
+
+        pendingTombstones.dropHistoryNoServerCanReceive()
 
         val databaseManga = if (full) {
             getAllMangaThatNeedsSync()
@@ -158,9 +168,8 @@ class SyncManager(
             backupSourcePreferences = backupCreator.backupSourcePreferences(backupOptions),
             backupExtensionStores = backupCreator.backupExtensionStores(backupOptions),
 
-            // SY -->
             backupSavedSearches = backupCreator.backupSavedSearches(backupOptions),
-            // SY <--
+            backupSourceCategories = backupCreator.backupSourceCategories(backupOptions),
         )
         logcat(LogPriority.DEBUG) { "End create backup" }
 
@@ -170,16 +179,21 @@ class SyncManager(
             backup = backup,
         )
 
-        val result: SyncResult = syncService?.doSync(syncData, full) ?: return
+        val result: SyncResult = syncService?.doSync(syncData, full) ?: return SyncOutcome.FAILED
         val remoteBackup = result.backup
 
         if (remoteBackup == null) {
             logcat(LogPriority.DEBUG) { "Skip restore due to network issues" }
             // should we call showSyncError?
-            return
+            return outcomeOfFailedSync(result.failure)
         }
 
-        val nothingNew = remoteBackup === syncData.backup || (result.protocolV2 && !result.changed)
+        val nothingNew = result.hasNothingNew(uploaded = syncData.backup)
+
+        if (!nothingNew && remoteBackup.deletions.isNotEmpty()) {
+            val library = LocalLibrary(mangaRepository, chapterRepository, historyRepository, categoryRepository)
+            applyDeletions(deletionPlan(remoteBackup.deletions), library, syncOptions)
+        }
 
         if (!nothingNew && !result.protocolV2) {
             // Stop the sync early if the remote backup is null or empty
@@ -188,14 +202,14 @@ class SyncManager(
                 remoteBackup.backupSources.isEmpty()
             ) {
                 notifier.showSyncError("No data found on remote server.")
-                return
+                return SyncOutcome.FAILED
             }
 
             // Check if it's first sync based on lastSyncTimestamp
             if (syncPreferences.lastSyncTimestamp.get() == 0L && databaseManga.isNotEmpty()) {
                 // It's first sync no need to restore data. (just update remote data)
                 finishWithSuccess(syncStart, "Updated remote data successfully")
-                return
+                return SyncOutcome.COMPLETED
             }
         }
 
@@ -224,6 +238,7 @@ class SyncManager(
 
             ApplyOutcome.NOT_WRITTEN -> logcat(LogPriority.ERROR) { "Failed to write sync data to file" }
         }
+        return if (outcome.isSettled) SyncOutcome.COMPLETED else SyncOutcome.FAILED
     }
 
     private suspend fun applyRemote(remoteBackup: Backup, backup: Backup, syncOptions: SyncSettings): ApplyOutcome {
@@ -240,9 +255,8 @@ class SyncManager(
             backupSourcePreferences = remoteBackup.backupSourcePreferences,
             backupExtensionStores = remoteBackup.backupExtensionStores,
 
-            // SY -->
             backupSavedSearches = remoteBackup.backupSavedSearches,
-            // SY <--
+            backupSourceCategories = remoteBackup.backupSourceCategories,
         )
 
         val hasMangaChanges = changedManga.isNotEmpty()
@@ -257,10 +271,12 @@ class SyncManager(
             extensionStoresDiffer(backup.backupExtensionStores, remoteBackup.backupExtensionStores)
         val hasSavedSearchChanges = remoteBackup.backupSavedSearches.isNotEmpty() &&
             remoteBackup.backupSavedSearches != backup.backupSavedSearches
+        val hasSourceCategoryChanges = remoteBackup.backupSourceCategories.isNotEmpty() &&
+            sourceCategoriesDiffer(backup.backupSourceCategories, remoteBackup.backupSourceCategories)
 
         if (!hasMangaChanges && !hasCategoryChanges && !hasSourceChanges &&
             !hasPreferenceChanges && !hasSourcePreferenceChanges &&
-            !hasExtensionRepoChanges && !hasSavedSearchChanges
+            !hasExtensionRepoChanges && !hasSavedSearchChanges && !hasSourceCategoryChanges
         ) {
             return ApplyOutcome.NOTHING_TO_APPLY
         }
@@ -275,6 +291,17 @@ class SyncManager(
             if (categoriesToDelete.isNotEmpty()) {
                 categoryRepository.deleteAll(categoriesToDelete.map { it.id })
                 categoriesToDelete.forEach { syncPreferences.rememberDeletedCategory(it.uid) }
+            }
+        }
+
+        if (syncOptions.sourceCategories) {
+            val sourceCategoriesToDelete = sourceCategoriesDeletedRemotely(
+                local = sourceCategoryRepository.getCategoriesAsFlow().first(),
+                listed = newSyncData.backupSourceCategories,
+            )
+            if (sourceCategoriesToDelete.isNotEmpty()) {
+                sourceCategoryRepository.deleteAll(sourceCategoriesToDelete.map { it.id })
+                sourceCategoriesToDelete.forEach { syncPreferences.rememberDeletedSourceCategory(it.uid) }
             }
         }
 
@@ -302,9 +329,8 @@ class SyncManager(
                 libraryEntries = syncOptions.libraryEntries,
                 categories = syncOptions.categories,
                 extensionStores = syncOptions.extensionStores,
-                // SY -->
                 savedSearches = syncOptions.savedSearches,
-                // SY <--
+                sourceCategories = syncOptions.sourceCategories,
             ),
         )
         if (!applied) return ApplyOutcome.RESTORE_FAILED
@@ -326,7 +352,8 @@ class SyncManager(
         backupPreferences.isEmpty() &&
         backupSourcePreferences.isEmpty() &&
         backupExtensionStores.isEmpty() &&
-        backupSavedSearches.isEmpty()
+        backupSavedSearches.isEmpty() &&
+        backupSourceCategories.isEmpty()
 
     private fun writeSyncDataToCache(context: Context, backup: Backup): Uri? {
         val cacheFile = File(context.cacheDir, "tachiyomi_sync_data.proto.gz")

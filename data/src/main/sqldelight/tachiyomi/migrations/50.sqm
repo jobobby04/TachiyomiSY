@@ -1,0 +1,28 @@
+-- Fold the three-table RaisedSearchMetadata into manga.remote_memo under the
+-- "tachiyomi.sy.metadata" key, then drop the tables.
+--
+-- search_metadata.extra holds the subclass fields as a JSON object. The
+-- version, uploader, indexed_extra (gId), tags and titles lived outside extra
+-- and are folded in here.
+UPDATE manga
+SET remote_memo = json_set(
+    CAST(remote_memo AS TEXT),
+    '$."tachiyomi.sy.metadata"',
+    (
+        SELECT json_set(
+            COALESCE(NULLIF(SM.extra, ''), '{}'),
+            '$.version',  SM.extra_version,
+            '$.uploader', SM.uploader,
+            '$.gId',      SM.indexed_extra,
+            '$.tags',   COALESCE((SELECT json_group_array(json_object('namespace', T.namespace, 'name', T.name, 'type', T.type)) FROM search_tags T WHERE T.manga_id = SM.manga_id), '[]'),
+            '$.titles', COALESCE((SELECT json_group_array(json_object('title', Ti.title, 'type', Ti.type)) FROM search_titles Ti WHERE Ti.manga_id = SM.manga_id), '[]')
+        )
+        FROM search_metadata SM
+        WHERE SM.manga_id = manga.id
+    )
+)
+WHERE EXISTS (SELECT 1 FROM search_metadata SM WHERE SM.manga_id = manga.id);
+
+DROP TABLE search_metadata;
+DROP TABLE search_tags;
+DROP TABLE search_titles;

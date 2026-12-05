@@ -22,7 +22,6 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.manga.model.MergedEntry
 import tachiyomi.domain.manga.repository.MangaMergeRepository
-import tachiyomi.domain.manga.repository.MangaMetadataRepository
 import tachiyomi.domain.manga.repository.MangaRepository
 import tachiyomi.domain.track.model.Track
 import tachiyomi.domain.track.repository.TrackRepository
@@ -39,7 +38,6 @@ class RestoreRepositoryImpl(
     private val trackRepository: TrackRepository,
     // SY -->
     private val mangaMergeRepository: MangaMergeRepository,
-    private val mangaMetadataRepository: MangaMetadataRepository,
     // SY <--
 ) : RestoreRepository {
 
@@ -61,7 +59,6 @@ class RestoreRepositoryImpl(
                 mangaRepository.update(update(manga))
                 // SY -->
                 restoreMergedManga(manga.id, entry.mergedEntries, entry.mergeSettings)
-                entry.flatMetadata?.let { restoreFlatMetadata(manga.id, it) }
                 // SY <--
             }
         }
@@ -327,7 +324,16 @@ class RestoreRepositoryImpl(
                 )
             }
 
+        // SY -->
+        val chapterIdsWithPendingDeletion = database.historyQueries
+            .getPendingHistoryDeletionChapterIdsByMangaId(manga.id)
+            .awaitAsList()
+            .toSet()
+        // SY <--
         toUpdate.forEach { (chapterId, readAt, readDuration) ->
+            // SY -->
+            if (chapterId in chapterIdsWithPendingDeletion) return@forEach
+            // SY <--
             database.historyQueries.upsert(chapterId = chapterId, readAt = readAt, readDuration = readDuration)
         }
     }
@@ -414,17 +420,6 @@ class RestoreRepositoryImpl(
         }
     }
 
-    private suspend fun restoreFlatMetadata(mangaId: Long, flatMetadata: exh.metadata.metadata.base.FlatMetadata) {
-        if (mangaMetadataRepository.getMetadataById(mangaId) == null) {
-            mangaMetadataRepository.insertFlatMetadata(
-                flatMetadata.copy(
-                    metadata = flatMetadata.metadata.copy(mangaId = mangaId),
-                    tags = flatMetadata.tags.map { it.copy(mangaId = mangaId) },
-                    titles = flatMetadata.titles.map { it.copy(mangaId = mangaId) },
-                ),
-            )
-        }
-    }
     // SY <--
 }
 

@@ -38,8 +38,9 @@ fun SourceCategoryScreen() {
     SourceCategoryScreen(
         state = successState,
         onClickCreate = { viewModel.showDialog(SourceCategoryDialog.Create) },
-        onClickRename = { viewModel.showDialog(SourceCategoryDialog.Rename(it)) },
-        onClickDelete = { viewModel.showDialog(SourceCategoryDialog.Delete(it)) },
+        onClickRename = { viewModel.showDialog(SourceCategoryDialog.Rename(it.name)) },
+        onClickDelete = { viewModel.showDialog(SourceCategoryDialog.Delete(it.name)) },
+        onChangeOrder = { category, index -> viewModel.changeOrder(category, index) },
         navigateUp = navigator::pop,
     )
 
@@ -50,7 +51,7 @@ fun SourceCategoryScreen() {
                 onDismissRequest = viewModel::dismissDialog,
                 onCreate = { viewModel.createCategory(it) },
                 // SY -->
-                categories = successState.categories,
+                categories = successState.categories.map { it.name },
                 title = stringResource(MR.strings.action_add_category),
                 // SY <--
             )
@@ -60,7 +61,7 @@ fun SourceCategoryScreen() {
                 onDismissRequest = viewModel::dismissDialog,
                 onRename = { viewModel.renameCategory(dialog.category, it) },
                 // SY -->
-                categories = successState.categories,
+                categories = successState.categories.map { it.name },
                 category = dialog.category,
                 // SY <--
             )

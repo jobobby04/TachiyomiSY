@@ -35,9 +35,6 @@ import tachiyomi.core.common.util.lang.runAsObservable
 class Pururin(
     @Assisted delegate: HttpSource,
     val context: Context,
-    override val getMangaId: MetadataSource.GetMangaId,
-    override val insertFlatMetadata: MetadataSource.InsertFlatMetadata,
-    override val getFlatMetadataById: MetadataSource.GetFlatMetadataById,
     private val galleryAdder: GalleryAdder,
 ) :
     DelegatedHttpSource(delegate),

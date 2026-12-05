@@ -1,5 +1,9 @@
 # Mihon
 
+TachiyomiSY is a fork of [Mihon](https://github.com/mihonapp/mihon) — an Android manga reader (Kotlin, Jetpack Compose, Gradle Kotlin DSL). All development happens on `master`. New Mihon commits are brought in by **cherry-picking** from the `mihon` remote (upstream), not by merging.
+
+IMPORTANT: When applicable, prefer using android-studio-index MCP tools for code navigation and refactoring.
+
 ## Code
 
 - Android app in Kotlin and Jetpack Compose, split into Gradle modules (`app`, `domain`, `data`,
@@ -34,12 +38,18 @@ stop and tell the user.
 A change to behaviour or UI isn't done when it compiles. Run it on a device or emulator through every path it
 touches, edge cases included. Report what you ran, what you saw and what you couldn't check.
 
+- The formatter is the CI gate: `./gradlew spotlessCheck` (auto-fix with `./gradlew spotlessApply`). Run it before committing.
+- CI on a PR runs `./gradlew spotlessCheck assembleDebug`.
+- Unit tests: `./gradlew testDebugUnitTest` (all), or a single test:
+  `./gradlew :app:testDebugUnitTest --tests "eu.kanade.tachiyomi.data.sync.SyncDeltaTest"`
+- `Test.ps1` at the repo root is a git-tag cleanup script, **not** a test runner.
+- Java toolchain is 17; CI builds on JDK 25.
+
 ## Commits
 
 - One concern per commit; each compiles on its own.
 - Imperative title in the style of the history, e.g. `Restore the window size on launch`, at most 72 characters.
   Body only for context the title can't carry.
-- A change users notice gets a `CHANGELOG.md` entry in plain words, without technical terms.
 - When a change builds on someone else's work, name it in the body and add `Co-authored-by` for the authors whose
   code or ideas it takes. Add closing keywords for the issues and pull requests it settles.
 
@@ -95,3 +105,89 @@ cache, not the provider". Requests, approvals, rejections without a reason, and 
   address. Never use the user's identity as author for tiers 2 and 3.
 - Decide the tier yourself and apply it; don't announce it or ask the user to confirm it. If unsure, use the lower
   one. Re-check it when amending. Never amend pushed commits.
+
+## Cherry-picking
+
+When cherry-picking a Mihon commit:
+- Use SY code markers to find and preserve SY code in conflict regions. When adding SY code, always add the markers.
+- Follow the intent of the commit, if Mihon removes something, SY should migrate any relevant code to the next alternative.
+
+## SY code markers (required)
+
+Any SY-specific code — i.e. anything not present in upstream Mihon — must be wrapped in markers so it can be located during cherry-picks. This applies to code **outside of imports** (new features, fields, branches, dependencies, whole files).
+
+**Be as narrow as possible.** Mark only the SY-specific token, parameter, or statement — not the surrounding Mihon code. If only one argument in a call is SY-specific, mark that argument, not the whole call.
+
+- Block (entire lines are SY-specific):
+  ```kotlin
+  // SY -->
+  val historyUpdates = mutableListOf<HistoryUpdate>()
+  // SY <--
+  ```
+- Inline (part of a line is SY-specific):
+  ```kotlin
+  private val /* SY --> */ newName /* SY <-- */: Test
+  restoreRepository.restoreManga(entries, /* SY --> */ isSync /* SY <-- */) { ... }
+  ```
+
+**Indentation.** Block markers must be indented to match the code they surround — not left-aligned to column zero.
+
+```kotlin
+class Example {
+    // SY -->
+    val historyUpdates = mutableListOf<HistoryUpdate>()
+    // SY <--
+}
+```
+
+**Language-aware comments.** Markers must use the comment syntax of the language they appear in: `//` for Kotlin, `/* */` for inline Kotlin, `--` for SQL, `#` for shell/Python, `<!-- -->` for XML/HTML, etc.
+
+### SY-specific files
+
+Whole files that have no upstream Mihon counterpart do not use inline markers. Instead, place a comment directly below the imports (after the last `import`, or after `package` if there are no imports), separated by a blank line:
+
+```kotlin
+import foo.bar
+
+/**
+ * SY-specific file
+ */
+class Baz { ... }
+```
+
+No `// SY -->` / `// SY <--` markers are needed inside such files.
+
+**Existing KDoc.** If the first declaration already has a KDoc, merge the marker into it as the first content line instead of adding a separate KDoc block (two adjacent KDoc blocks trigger a ktlint `dangling toplevel KDoc` error):
+
+```kotlin
+/**
+ * SY-specific file
+ * Existing description of the class.
+ */
+class Baz { ... }
+```
+
+**Exceptions.** `app/src/main/java/exh/Version.kt` is a build-system file and does not receive the marker.
+
+## Release builds (local gotcha)
+
+`assembleRelease` applies the Google Services + Crashlytics plugins and **fails without `app/google-services.json`**, which is gitignored and not in the repo. `app/src/main/assets/client_secrets.json` (Google Drive OAuth) is also gitignored. Debug builds (`assembleDebug`) work without these files. Signed releases are built in CI from the `release` branch using secrets.
+
+## Dependency injection (Metro)
+
+Metro generates a members injector **per class**: `AppGraph.inject(BaseClass)` only injects `BaseClass`'s own `@Inject` fields, not a subclass's. A subclass with its own `@Inject` fields needs its own `fun inject(subclass: Subclass)` in `AppGraph` (see `EhLoginActivity`), and must call `appGraph.inject(this)` **before** `super.onCreate` — the base `onCreate` may already use the injected fields. Missing this compiles fine and crashes at runtime with `UninitializedPropertyAccessException`.
+
+## Modules & version catalogs
+
+- SY-only Gradle modules: `i18n-sy` (SY strings; moko-resources class `SYMR`) and `icons-sy/*` (`brands`, `custom-material-symbols`, `material-symbols`). Put new SY strings/icons here, not in `i18n` / `icons/*`.
+- Three version catalogs: `libs` (standard deps), `mihonx` (Mihon build config — SDK/Java/NDK versions), and `sylibs` (SY-only deps: sqlcipher, xlog, Google Drive, zxing, flexible-adapter, compose-ratingbar). Add new SY dependencies to `gradle/sy.versions.toml` and reference them as `sylibs.*`.
+- `app` is the application module; `core`, `data`, `domain`, `presentation-*`, `source-api`, `source-local` are the standard Mihon layers.
+
+## Formatting
+
+- spotless + ktlint, configured in `.editorconfig`. Kotlin uses 4-space indent and allows trailing commas.
+- Many ktlint rules are disabled for SY (filename, function/property naming, max-line-length, argument-list-wrapping, multiline-expression-wrapping, etc.), so SY code is not held to strict ktlint naming — but still run `spotlessApply` before committing.
+
+## Translations
+
+- Base English strings live in `i18n/src/commonMain/moko-resources/base/`. Translations are managed externally on Weblate (see the `weblate` remote); don't hand-edit translated locale files.
