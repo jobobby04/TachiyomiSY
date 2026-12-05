@@ -42,6 +42,9 @@ data class SyncResult(
     val failure: Throwable? = null,
 )
 
+internal fun SyncResult.hasNothingNew(uploaded: Backup?): Boolean =
+    backup === uploaded || (protocolV2 && !changed && backup?.deletions.isNullOrEmpty())
+
 abstract class SyncService(
     val context: Context,
     val json: Json,

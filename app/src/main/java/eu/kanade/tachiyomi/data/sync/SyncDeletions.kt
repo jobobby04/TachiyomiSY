@@ -1,6 +1,120 @@
 package eu.kanade.tachiyomi.data.sync
 
+import eu.kanade.domain.sync.models.SyncSettings
+import eu.kanade.tachiyomi.data.backup.models.BackupDeletedItem
+import logcat.LogPriority
+import logcat.logcat
+import tachiyomi.domain.category.model.Category
+import tachiyomi.domain.category.repository.CategoryRepository
+import tachiyomi.domain.chapter.repository.ChapterRepository
+import tachiyomi.domain.manga.model.MangaTombstoneKey
+import tachiyomi.domain.manga.repository.MangaRepository
+
 /**
  * SY-specific file
  */
+private const val LOG_TAG = "SyncDeletions"
+
 internal const val TOMBSTONE_CHAPTER = "chapter"
+internal const val TOMBSTONE_CATEGORY = "category"
+
+internal data class ChapterTombstone(val chapter: ChapterTombstoneKey, val actionTimeSeconds: Long?)
+
+internal class DeletionPlan(
+    val chapters: List<ChapterTombstone>,
+    val categories: List<CategoryTombstoneKey>,
+    val skippedKinds: Set<String>,
+    val unreadable: Int,
+)
+
+internal class LocalLibrary(
+    val manga: MangaRepository,
+    val chapters: ChapterRepository,
+    val categories: CategoryRepository,
+)
+
+private val BackupDeletedItem.datedActionTimeSeconds: Long? get() = actionTimeSeconds.takeIf { it > 0 }
+
+internal fun deletionPlan(deletions: List<BackupDeletedItem>): DeletionPlan {
+    val chapters = mutableListOf<ChapterTombstone>()
+    val categories = mutableListOf<CategoryTombstoneKey>()
+    val skipped = mutableSetOf<String>()
+    var unreadable = 0
+
+    deletions.forEach { item ->
+        val read = when (item.kind) {
+            TOMBSTONE_CHAPTER ->
+                parseChapterTombstoneKey(item.key)?.let { chapters += ChapterTombstone(it, item.datedActionTimeSeconds) }
+            TOMBSTONE_CATEGORY -> parseCategoryTombstoneKey(item.key)?.let { categories += it }
+            else -> {
+                skipped += item.kind
+                return@forEach
+            }
+        }
+        if (read == null) unreadable++
+    }
+
+    return DeletionPlan(chapters, categories, skipped, unreadable)
+}
+
+private class TombstoneSection(
+    val kind: String,
+    val enabled: Boolean,
+    val hasTombstones: Boolean,
+    val delete: suspend () -> Int,
+)
+
+internal suspend fun applyDeletions(plan: DeletionPlan, library: LocalLibrary, options: SyncSettings) {
+    val sections = listOf(
+        TombstoneSection(TOMBSTONE_CHAPTER, options.chapters, plan.chapters.isNotEmpty()) {
+            library.deleteChapters(plan.chapters)
+        },
+        TombstoneSection(TOMBSTONE_CATEGORY, options.categories, plan.categories.isNotEmpty()) {
+            library.deleteCategories(plan.categories)
+        },
+    )
+    val skipped = plan.skippedKinds.toMutableSet()
+    val deleted = linkedMapOf<String, Int>()
+    sections.forEach { section ->
+        if (section.enabled) {
+            deleted[section.kind] = section.delete()
+        } else if (section.hasTombstones) {
+            skipped += section.kind
+        }
+    }
+
+    logcat(LOG_TAG, LogPriority.DEBUG) {
+        "Applied tombstones $deleted, unreadable ${plan.unreadable}, not applied kinds $skipped"
+    }
+}
+
+private suspend fun LocalLibrary.deleteChapters(tombstones: List<ChapterTombstone>): Int {
+    val chapterIds = tombstones.mapNotNull { tombstone ->
+        localChapter(tombstone.chapter)?.takeUnless { it.lastModifiedAt.isNotOlderThan(tombstone.actionTimeSeconds) }?.id
+    }
+    if (chapterIds.isNotEmpty()) chapters.removeChaptersWithIds(chapterIds)
+    return chapterIds.size
+}
+
+private suspend fun LocalLibrary.deleteCategories(tombstones: List<CategoryTombstoneKey>): Int {
+    if (tombstones.isEmpty()) return 0
+    val localCategories = categories.getAll().filterNot(Category::isSystemCategory)
+    val categoryIds = tombstones
+        .mapNotNull { tombstone -> localCategories.firstOrNull { it.matches(tombstone) } }
+        .map { it.id }
+        .distinct()
+    if (categoryIds.isNotEmpty()) categories.deleteAll(categoryIds)
+    return categoryIds.size
+}
+
+private fun Category.matches(tombstone: CategoryTombstoneKey): Boolean = when {
+    tombstone.uid != null -> uid == tombstone.uid
+    tombstone.name != null -> name == tombstone.name
+    else -> false
+}
+
+private suspend fun LocalLibrary.localChapter(key: ChapterTombstoneKey) =
+    manga.getMangaByUrlAndSourceId(key.manga.url, key.manga.sourceId)
+        ?.let { chapters.getChapterByUrlAndMangaId(key.chapterUrl, it.id) }
+
+private fun Long.isNotOlderThan(actionTimeSeconds: Long?): Boolean = actionTimeSeconds != null && this >= actionTimeSeconds
