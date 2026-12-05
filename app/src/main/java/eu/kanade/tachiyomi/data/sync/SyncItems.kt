@@ -23,6 +23,8 @@ internal fun parseSourceCategoryItemKey(key: String): Long? =
         ?.toLongOrNull()
         ?.takeIf { it > 0 }
 
+internal data class SourceCategoryDeletion(val uid: Long, val atSeconds: Long)
+
 internal class SourceCategoryUpload(
     val legacy: List<BackupSourceCategory>,
     val items: List<BackupSyncItem>,
@@ -64,6 +66,12 @@ internal fun sourceCategoryUpload(
 internal fun withoutDeletedSourceCategories(items: List<BackupSyncItem>, deletedUids: Set<Long>): List<BackupSyncItem> =
     items.filterNot { it.kind == ITEM_KIND_SOURCE_CATEGORY && parseSourceCategoryItemKey(it.key) in deletedUids }
 
+internal fun restoreMatches(restore: List<BackupSourceCategory>, current: List<BackupSourceCategory>): Boolean =
+    restore.shape() == current.shape()
+
+private fun List<BackupSourceCategory>.shape() =
+    sortedBy { it.order }.map { Triple(it.uid, it.name, it.sourceIds.sorted()) }
+
 internal fun BackupSourceCategory.payload(protoBuf: ProtoBuf): ByteArray =
     protoBuf.encodeToByteArray(BackupSourceCategory.serializer(), content())
 
@@ -78,5 +86,73 @@ internal fun BackupSyncItem.toSourceCategory(protoBuf: ProtoBuf): BackupSourceCa
     }
     return decoded.copy(id = 0, order = 0, uid = uid, version = version, lastModifiedAt = modifiedAt, sourceIds = decoded.sourceIds.sorted())
 }
+
+internal class SourceCategoryPlan(
+    val restore: List<BackupSourceCategory>,
+    val changed: Boolean,
+    val inferDeletions: Boolean,
+    val deleteLocal: List<Long> = emptyList(),
+    val deletions: List<SourceCategoryDeletion> = emptyList(),
+    val cancelDeletions: List<Long> = emptyList(),
+)
+
+internal fun planSourceCategories(
+    itemsMode: Boolean,
+    enabled: Boolean,
+    local: List<BackupSourceCategory>,
+    uploaded: List<BackupSourceCategory>,
+    remote: Backup,
+    pending: List<PendingSourceCategoryDeletion>,
+    stored: Map<ItemId, SyncedItem>,
+    sent: Map<ItemId, SyncedItem>,
+    protoBuf: ProtoBuf,
+): SourceCategoryPlan {
+    if (!itemsMode) {
+        return SourceCategoryPlan(
+            restore = remote.backupSourceCategories,
+            changed = remote.backupSourceCategories.isNotEmpty() &&
+                sourceCategoriesDiffer(uploaded, remote.backupSourceCategories),
+            inferDeletions = true,
+        )
+    }
+    if (!enabled) return SourceCategoryPlan(restore = emptyList(), changed = false, inferDeletions = false)
+
+    val localByUid = local.associateBy { it.uid }
+    val pendingAt = pending.associate { it.uid to it.atSeconds }
+    fun BackupSourceCategory.isRefusedDeletion() = uid in pendingAt && (pendingAt[uid]?.let { lastModifiedAt > it } ?: false)
+
+    val answeredItems = remote.items.filterNot { it.isEchoOf(sent[it.id()]) }
+    val answered = answeredItems.mapNotNull { it.toSourceCategory(protoBuf) }.filter { it.uid !in pendingAt || it.isRefusedDeletion() }
+    val incoming = answered.filter { it.content() != localByUid[it.uid]?.content() }
+    val resulting = localByUid + incoming.associateBy { it.uid }
+
+    val survivors = resulting.values.groupBy { it.name.lowercase() }.values.associate { twins ->
+        val winner = twins.minBy { it.uid }
+        winner.uid to winner.copy(sourceIds = twins.flatMap { it.sourceIds }.distinct().sorted())
+    }
+    val losers = resulting.values.filter { it.uid !in survivors }.sortedBy { it.uid }
+
+    val localSequence = local.sortedWith(compareBy({ it.order }, { it.uid })).map { it.uid }.filter { it in survivors }
+    val answeredOrder = sourceCategoryOrderOf(answeredItems, protoBuf)
+    val finalSequence = if (answeredOrder != null) {
+        val listed = answeredOrder.filter { it in survivors }.distinct()
+        listed + survivors.keys.filterNot { it in listed }.sorted()
+    } else {
+        localSequence + survivors.keys.filterNot { it in localByUid }.sorted()
+    }
+    val changed = survivors.values.any { it.content() != localByUid[it.uid]?.content() } || finalSequence != localSequence
+
+    return SourceCategoryPlan(
+        restore = if (changed) finalSequence.mapIndexed { index, uid -> survivors.getValue(uid).copy(order = index.toLong()) } else emptyList(),
+        changed = changed,
+        inferDeletions = false,
+        deleteLocal = losers.map { it.uid }.filter { it in localByUid },
+        deletions = losers.map { SourceCategoryDeletion(it.uid, deletionTime(it, localByUid[it.uid], stored + sent)) },
+        cancelDeletions = incoming.filter { it.isRefusedDeletion() && it.uid in survivors }.map { it.uid },
+    )
+}
+
+private fun deletionTime(loser: BackupSourceCategory, local: BackupSourceCategory?, known: Map<ItemId, SyncedItem>): Long =
+    maxOf(loser.lastModifiedAt, local?.lastModifiedAt ?: 0, known[sourceCategoryItemId(loser.uid)]?.modifiedAt ?: 0)
 
 private fun BackupSourceCategory.content() = copy(id = 0, order = 0, version = 0, lastModifiedAt = 0, sourceIds = sourceIds.sorted())
