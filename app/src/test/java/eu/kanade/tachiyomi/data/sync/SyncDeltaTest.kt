@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import tachiyomi.domain.chapter.model.Chapter
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.source.model.SourceCategory
 import kotlin.time.Instant
 
 /**
@@ -82,6 +83,30 @@ class SyncDeltaTest {
         assertTrue(sourceCategoriesDiffer(local, listOf(BackupSourceCategory(name = "Renamed", order = 0, uid = 7))))
         assertTrue(sourceCategoriesDiffer(local, listOf(BackupSourceCategory(name = "Webtoons", order = 1, uid = 7))))
         assertTrue(sourceCategoriesDiffer(local, emptyList()))
+    }
+
+    @Test
+    fun `a local source category the answer lists is kept`() {
+        val local = listOf(SourceCategory(id = 3, name = "Webtoons", order = 0, uid = 7))
+        val listed = listOf(BackupSourceCategory(name = "Webtoons", uid = 7))
+
+        assertEquals(emptyList<SourceCategory>(), sourceCategoriesDeletedRemotely(local, listed))
+    }
+
+    @Test
+    fun `a local source category missing from the listed ones was deleted remotely`() {
+        val webtoons = SourceCategory(id = 3, name = "Webtoons", order = 0, uid = 7)
+        val scanlators = SourceCategory(id = 4, name = "Scanlators", order = 1, uid = 8)
+        val listed = listOf(BackupSourceCategory(name = "Webtoons", uid = 7))
+
+        assertEquals(listOf(scanlators), sourceCategoriesDeletedRemotely(listOf(webtoons, scanlators), listed))
+    }
+
+    @Test
+    fun `an answer that lists no source categories deletes none`() {
+        val local = listOf(SourceCategory(id = 3, name = "Webtoons", order = 0, uid = 7))
+
+        assertEquals(emptyList<SourceCategory>(), sourceCategoriesDeletedRemotely(local, emptyList()))
     }
 
     // A v2 delta response can carry categories but no manga; that must decode as an empty list.
