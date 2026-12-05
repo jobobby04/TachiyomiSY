@@ -4,7 +4,9 @@ import eu.kanade.domain.sync.models.SyncSettings
 import eu.kanade.tachiyomi.data.backup.models.BackupDeletedItem
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
@@ -16,6 +18,8 @@ import tachiyomi.domain.history.repository.HistoryRepository
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaTombstoneKey
 import tachiyomi.domain.manga.repository.MangaRepository
+import tachiyomi.domain.source.model.SourceCategory
+import tachiyomi.domain.source.repository.SourceCategoryRepository
 
 /**
  * SY-specific file
@@ -26,7 +30,14 @@ class SyncDeletionsTest {
     private val chapterRepository: ChapterRepository = mockk(relaxed = true)
     private val historyRepository: HistoryRepository = mockk(relaxed = true)
     private val categoryRepository: CategoryRepository = mockk(relaxed = true)
-    private val library = LocalLibrary(mangaRepository, chapterRepository, historyRepository, categoryRepository)
+    private val sourceCategoryRepository: SourceCategoryRepository = mockk(relaxed = true)
+    private val library = LocalLibrary(
+        mangaRepository,
+        chapterRepository,
+        historyRepository,
+        categoryRepository,
+        sourceCategoryRepository,
+    )
 
     @Test
     fun `manga tombstones keep every later separator in the url`() {
@@ -361,6 +372,115 @@ class SyncDeletionsTest {
         )
 
         coVerify(exactly = 0) { categoryRepository.deleteAll(any()) }
+    }
+
+    @Test
+    fun `a source category tombstone is read by uid`() {
+        val plan = deletionPlan(
+            listOf(item(ITEM_KIND_SOURCE_CATEGORY, "uid:12"), item(ITEM_KIND_SOURCE_CATEGORY, "uid:13", actionTimeSeconds = 90)),
+        )
+
+        assertEquals(listOf(12L, 13L), plan.sourceCategories)
+        assertEquals(emptySet<String>(), plan.skippedKinds)
+    }
+
+    @Test
+    fun `source category keys that are not a uid are counted unreadable and delete nothing`() = runTest {
+        stubSourceCategories()
+        val plan = deletionPlan(
+            listOf(
+                item(ITEM_KIND_SOURCE_CATEGORY, "12"),
+                item(ITEM_KIND_SOURCE_CATEGORY, "uid:"),
+                item(ITEM_KIND_SOURCE_CATEGORY, "uid:x"),
+                item(ITEM_KIND_SOURCE_CATEGORY, "name:Reading"),
+            ),
+        )
+
+        applyDeletions(plan, library, SyncSettings())
+
+        assertEquals(4, plan.unreadable)
+        coVerify(exactly = 0) { sourceCategoryRepository.deleteAll(any()) }
+    }
+
+    @Test
+    fun `a source category tombstone deletes the category with that uid`() = runTest {
+        stubSourceCategories()
+
+        applyDeletions(
+            deletionPlan(listOf(item(ITEM_KIND_SOURCE_CATEGORY, "uid:12", actionTimeSeconds = 100))),
+            library,
+            SyncSettings(),
+        )
+
+        coVerify(exactly = 1) { sourceCategoryRepository.deleteAll(listOf(3L)) }
+    }
+
+    @Test
+    fun `an incoming source category tombstone does not go through the user delete path that queues tombstones`() = runTest {
+        stubSourceCategories()
+
+        applyDeletions(deletionPlan(listOf(item(ITEM_KIND_SOURCE_CATEGORY, "uid:12"))), library, SyncSettings())
+
+        coVerify(exactly = 1) { sourceCategoryRepository.deleteAll(listOf(3L)) }
+        coVerify(exactly = 0) { sourceCategoryRepository.delete(any()) }
+    }
+
+    @Test
+    fun `an undated source category tombstone deletes the category`() = runTest {
+        stubSourceCategories()
+
+        applyDeletions(deletionPlan(listOf(item(ITEM_KIND_SOURCE_CATEGORY, "uid:12"))), library, SyncSettings())
+
+        coVerify(exactly = 1) { sourceCategoryRepository.deleteAll(listOf(3L)) }
+    }
+
+    @Test
+    fun `a source category tombstone deletes the row even when the row was modified after it`() = runTest {
+        stubSourceCategories(lastModifiedAt = 500)
+
+        applyDeletions(
+            deletionPlan(
+                listOf(
+                    item(ITEM_KIND_SOURCE_CATEGORY, "uid:12", actionTimeSeconds = 100),
+                    item(ITEM_KIND_SOURCE_CATEGORY, "uid:13", actionTimeSeconds = 500),
+                ),
+            ),
+            library,
+            SyncSettings(),
+        )
+
+        coVerify(exactly = 1) { sourceCategoryRepository.deleteAll(listOf(3L, 4L)) }
+    }
+
+    @Test
+    fun `a source category tombstone for a uid this device never had is a no-op`() = runTest {
+        stubSourceCategories()
+
+        applyDeletions(deletionPlan(listOf(item(ITEM_KIND_SOURCE_CATEGORY, "uid:404"))), library, SyncSettings())
+
+        coVerify(exactly = 0) { sourceCategoryRepository.deleteAll(any()) }
+    }
+
+    @Test
+    fun `source categories are not deleted when source category sync is off`() = runTest {
+        stubSourceCategories()
+
+        applyDeletions(
+            deletionPlan(listOf(item(ITEM_KIND_SOURCE_CATEGORY, "uid:12"))),
+            library,
+            SyncSettings(sourceCategories = false),
+        )
+
+        coVerify(exactly = 0) { sourceCategoryRepository.deleteAll(any()) }
+    }
+
+    private fun stubSourceCategories(lastModifiedAt: Long = 0) {
+        every { sourceCategoryRepository.getCategoriesAsFlow() } returns flowOf(
+            listOf(
+                SourceCategory(id = 3, name = "Reading", order = 0, uid = 12, lastModifiedAt = lastModifiedAt),
+                SourceCategory(id = 4, name = "Other", order = 1, uid = 13, lastModifiedAt = lastModifiedAt),
+            ),
+        )
     }
 
     private fun item(kind: String, key: String, seq: Long = 1, actionTimeSeconds: Long = 0) =
