@@ -255,6 +255,7 @@ class DeletionUploadTest {
             apiKey = "secret",
             deviceId = "device-1",
             deviceName = "Pixel",
+            appVersion = "1.13.2",
             protoBuf = ProtoBuf,
             json = Json { ignoreUnknownKeys = true },
             extraHeadersEnabled = false,

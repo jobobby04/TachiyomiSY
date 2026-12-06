@@ -3,10 +3,13 @@ package eu.kanade.tachiyomi.data.sync.service
 import android.content.Context
 import android.os.Build
 import eu.kanade.domain.sync.SyncPreferences
+import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.sync.SyncNotifier
 import eu.kanade.tachiyomi.data.sync.fullSyncDue
 import eu.kanade.tachiyomi.data.sync.recordUnappliedMergeAnswer
+import eu.kanade.tachiyomi.util.system.isPreviewBuildType
+import exh.syDebugVersion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -47,6 +50,7 @@ class SyncYomiSyncService(
             apiKey = syncPreferences.clientAPIKey.get(),
             deviceId = syncPreferences.uniqueDeviceID(),
             deviceName = Build.MODEL,
+            appVersion = syncAppVersion(BuildConfig.VERSION_NAME, syDebugVersion.takeIf { isPreviewBuildType }),
             protoBuf = protoBuf,
             json = json,
             extraHeadersEnabled = syncPreferences.clientExtraHeadersEnabled.get(),

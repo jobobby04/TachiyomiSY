@@ -37,8 +37,20 @@ internal fun clientHeaderMessage(name: String) =
         "Remove it from the extra headers in the sync settings."
 
 /** Headers the client sets itself; an extra header with one of these names would be sent twice. */
-private val CLIENT_HEADER_NAMES = setOf("X-API-Token", "X-Device-ID", "X-Device-Name", "Content-Encoding")
+private val CLIENT_HEADER_NAMES = setOf(
+    "X-API-Token",
+    "X-Device-ID",
+    "X-Device-Name",
+    "X-App-Name",
+    "X-App-Version",
+    "Content-Encoding",
+)
 private const val CLIENT_HEADER_PREFIX = "X-Sync-"
+
+private const val APP_NAME = "TachiyomiSY"
+
+internal fun syncAppVersion(versionName: String, previewRevision: String?): String =
+    previewRevision?.let { "r$it" } ?: versionName
 
 private val CAPABILITIES_CALL_TIMEOUT = 60.seconds
 private val EVENT_CALL_TIMEOUT = 10.seconds
@@ -100,6 +112,7 @@ internal class SyncYomiApi(
     apiKey: String,
     private val deviceId: String,
     private val deviceName: String,
+    private val appVersion: String,
     private val protoBuf: ProtoBuf,
     private val json: Json,
     private val extraHeadersEnabled: Boolean,
@@ -216,6 +229,8 @@ internal class SyncYomiApi(
                 .add("X-API-Token", apiKey)
                 .add("X-Device-ID", deviceId)
                 .add("X-Device-Name", deviceName)
+                .add("X-App-Name", APP_NAME)
+                .add("X-App-Version", appVersion)
         } catch (_: IllegalArgumentException) {
             throw SyncYomiException(INVALID_HEADER_MESSAGE)
         }
