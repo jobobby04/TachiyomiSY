@@ -15,6 +15,7 @@ import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MergedEntry
 import tachiyomi.domain.manga.repository.MangaMergeRepository
 import tachiyomi.domain.manga.repository.MangaRepository
+import tachiyomi.domain.source.service.SourceManager
 
 /**
  * SY-specific file
@@ -35,45 +36,56 @@ class SyncChapterActions(
     private val downloadManager: DownloadManager,
     private val downloadPreferences: DownloadPreferences,
     private val filterChaptersForDownload: FilterChaptersForDownload,
+    private val sourceManager: SourceManager,
 ) {
 
     /**
-     * Records the chapters of the local entries about to be overwritten by [changedManga], to compare against
-     * once the sync is applied. Entries this device does not have yet are left out; they have nothing to delete,
-     * and a library update does not download the chapters of newly added entries either.
+     * Records the read state of each chapter of the local entries about to be overwritten by [changedManga], by
+     * manga id then chapter id, to compare against once the sync is applied. Entries this device does not have
+     * yet are left out; they have nothing to delete, and a library update does not download the chapters of
+     * newly added entries either. Empty when no download rule is enabled, since a full sync can span the whole
+     * library.
      */
-    suspend fun snapshot(changedManga: List<BackupManga>): Map<Long, List<Chapter>> =
-        changedManga
+    suspend fun snapshot(changedManga: List<BackupManga>): Map<Long, Map<Long, Boolean>> {
+        val deletesRead = downloadPreferences.removeAfterMarkedAsRead.get() ||
+            downloadPreferences.removeAfterReadSlots.get() != -1
+        if (!deletesRead && !downloadPreferences.downloadNewChapters.get()) return emptyMap()
+
+        return changedManga
             .filter { it.source != MERGED_SOURCE_ID }
             .mapNotNull { mangaRepository.getMangaByUrlAndSourceId(it.url, it.source) }
-            .associate { it.id to chapterRepository.getChapterByMangaId(it.id) }
+            .associate { manga ->
+                val readById = chapterRepository.getChapterByMangaId(manga.id).associate { it.id to it.read }
+                manga.id to readById
+            }
+    }
 
     /** Deletes and downloads chapters by comparing the applied sync against [snapshot]'s [before]. */
-    suspend fun apply(before: Map<Long, List<Chapter>>) {
+    suspend fun apply(before: Map<Long, Map<Long, Boolean>>) {
         if (before.isEmpty()) return
 
         val removeAfterMarkedAsRead = downloadPreferences.removeAfterMarkedAsRead.get()
         val removeAfterReadSlots = downloadPreferences.removeAfterReadSlots.get()
         val mergeEntriesByChild = mangaMergeRepository.getAllEntries().groupBy { it.mangaId }
-        var hasDeletions = false
 
-        before.forEach { (mangaId, chaptersBefore) ->
+        before.forEach { (mangaId, readBefore) ->
             try {
                 val chapters = chapterRepository.getChapterByMangaId(mangaId)
                 val manga = mangaRepository.getMangaById(mangaId)
 
                 val toDelete = syncReadChaptersToDelete(
                     chapters = chapters,
-                    readBySync = chaptersReadBySync(chaptersBefore, chapters),
+                    readBySync = chaptersReadBySync(readBefore, chapters),
                     removeAfterMarkedAsRead = removeAfterMarkedAsRead,
                     removeAfterReadSlots = removeAfterReadSlots,
                 )
-                if (toDelete.isNotEmpty()) {
-                    downloadManager.enqueueChaptersToDelete(toDelete, manga)
-                    hasDeletions = true
+                // deleted directly rather than through the pending queue, which the reader holds until it closes
+                val source = sourceManager.get(manga.source)
+                if (toDelete.isNotEmpty() && source != null) {
+                    downloadManager.deleteChapters(toDelete, manga, source)
                 }
 
-                val added = chaptersAddedBySync(chaptersBefore, chapters)
+                val added = chaptersAddedBySync(readBefore, chapters)
                 if (added.isNotEmpty()) {
                     val toDownload = chaptersToDownload(manga, added, mergeEntriesByChild[mangaId].orEmpty())
                     if (toDownload.isNotEmpty()) downloadManager.downloadChapters(manga, toDownload)
@@ -83,8 +95,6 @@ class SyncChapterActions(
                 logcat(LogPriority.ERROR, e) { "Failed to apply download rules to synced manga $mangaId" }
             }
         }
-
-        if (hasDeletions) downloadManager.deletePendingChapters()
     }
 
     private suspend fun chaptersToDownload(
@@ -103,26 +113,23 @@ class SyncChapterActions(
     }
 }
 
-/** Chapters that were unread before the sync and are read after it. */
-internal fun chaptersReadBySync(before: List<Chapter>, after: List<Chapter>): List<Chapter> {
-    val unreadBefore = before.filterNot { it.read }.mapTo(mutableSetOf()) { it.id }
-    return after.filter { it.read && it.id in unreadBefore }
-}
+/** Chapters that were unread before the sync and are read after it; [readBefore] is keyed by chapter id. */
+internal fun chaptersReadBySync(readBefore: Map<Long, Boolean>, after: List<Chapter>): List<Chapter> =
+    after.filter { it.read && readBefore[it.id] == false }
 
 /**
  * Unread chapters that did not exist before the sync; ones already read elsewhere are not worth downloading.
  * An entry without chapters before the sync gets its whole chapter list at once, none of which is new.
  */
-internal fun chaptersAddedBySync(before: List<Chapter>, after: List<Chapter>): List<Chapter> {
-    if (before.isEmpty()) return emptyList()
-    val idsBefore = before.mapTo(mutableSetOf()) { it.id }
-    return after.filter { it.id !in idsBefore && !it.read }
+internal fun chaptersAddedBySync(readBefore: Map<Long, Boolean>, after: List<Chapter>): List<Chapter> {
+    if (readBefore.isEmpty()) return emptyList()
+    return after.filter { it.id !in readBefore && !it.read }
 }
 
 /**
- * Which of the chapters read through a sync to delete. "Delete after marked as read" deletes all of them.
+ * Which chapters to delete for the ones read through a sync. "Delete after marked as read" deletes all of them.
  * Otherwise "delete after read" mirrors the reader, which deletes the chapter [removeAfterReadSlots] places
- * behind each chapter finished: everything read up to that many chapters behind the furthest one is deleted.
+ * behind each chapter finished when that chapter is read, even if it was read before the sync.
  */
 internal fun syncReadChaptersToDelete(
     chapters: List<Chapter>,
@@ -135,9 +142,9 @@ internal fun syncReadChaptersToDelete(
     if (removeAfterReadSlots == -1) return emptyList()
 
     // reading order, oldest chapter first
-    val positionById = chapters.sortedByDescending { it.sourceOrder }
-        .withIndex()
-        .associate { (index, chapter) -> chapter.id to index }
-    val furthest = readBySync.maxOf { positionById.getValue(it.id) }
-    return readBySync.filter { positionById.getValue(it.id) <= furthest - removeAfterReadSlots }
+    val readingOrder = chapters.sortedByDescending { it.sourceOrder }
+    val positionById = readingOrder.withIndex().associate { (index, chapter) -> chapter.id to index }
+    return readBySync
+        .mapNotNull { readingOrder.getOrNull(positionById.getValue(it.id) - removeAfterReadSlots) }
+        .filter { it.read }
 }

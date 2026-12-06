@@ -335,7 +335,13 @@ class SyncManager(
         )
         if (!applied) return ApplyOutcome.RESTORE_FAILED
 
-        chapterActions.apply(chaptersBeforeRestore)
+        try {
+            chapterActions.apply(chaptersBeforeRestore)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            // the restore already succeeded, so the sync is still applied
+            logcat(LogPriority.ERROR, e) { "Failed to apply download rules after sync" }
+        }
         return ApplyOutcome.APPLIED
     }
 
