@@ -16,11 +16,11 @@ internal class MergeCategoryDeletions(
     private val server: SyncServer,
 ) {
 
-    fun pending(): PendingCategoryDeletions {
+    fun pending(sourceCategoriesAsItems: Boolean): PendingCategoryDeletions {
         if (!isStillOnServer()) return PendingCategoryDeletions(emptySet(), emptySet())
         return PendingCategoryDeletions(
             categoryUids = syncPreferences.pendingDeletedCategoryUids.get(),
-            sourceCategoryUids = syncPreferences.pendingDeletedSourceCategoryUids.get(),
+            sourceCategoryUids = if (sourceCategoriesAsItems) emptySet() else syncPreferences.pendingSourceCategoryUids(),
         )
     }
 
