@@ -37,6 +37,7 @@ class SyncYomiApiTest {
         apiKey = apiKey,
         deviceId = "device-1",
         deviceName = "Pixel",
+        appVersion = "1.13.2",
         protoBuf = ProtoBuf,
         json = Json { ignoreUnknownKeys = true },
         extraHeadersEnabled = extraHeadersEnabled,
@@ -292,6 +293,34 @@ class SyncYomiApiTest {
     }
 
     @Test
+    fun `every request names the app and its version`() = runTest {
+        val server = FakeSyncServer(
+            reply(200),
+            reply(200, encoded(backup()), answerHeaders()),
+            reply(200),
+            reply(204),
+        )
+        val api = api(server)
+
+        api.supportsV2()
+        api.merge(MergeRequest(backup(), cursor = 1, full = false))
+        api.pullContent(ifNoneMatch = "")
+        api.postEvent("{}")
+
+        assertEquals(4, server.requests.size)
+        server.requests.forEach {
+            assertEquals("TachiyomiSY", it.headers["X-App-Name"])
+            assertEquals("1.13.2", it.headers["X-App-Version"])
+        }
+    }
+
+    @Test
+    fun `a preview build reports its revision as the version`() {
+        assertEquals("1.13.2", syncAppVersion(versionName = "1.13.2", previewRevision = null))
+        assertEquals("r9001", syncAppVersion(versionName = "1.13.2", previewRevision = "9001"))
+    }
+
+    @Test
     fun `extra headers are not sent or checked while they are switched off`() = runTest {
         val server = FakeSyncServer(reply(200))
 
@@ -332,7 +361,7 @@ class SyncYomiApiTest {
 
     @Test
     fun `an extra header the client sends itself is refused by name`() = runTest {
-        listOf("x-api-token", "Content-Encoding", "X-Sync-Cursor").forEach { name ->
+        listOf("x-api-token", "Content-Encoding", "X-Sync-Cursor", "x-app-name", "X-App-Version").forEach { name ->
             val server = FakeSyncServer(reply(200))
 
             val failure = runCatching { api(server, extraHeaders = "$name: value").supportsV2() }.exceptionOrNull()
