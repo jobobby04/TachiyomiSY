@@ -4,8 +4,12 @@ import dev.zacsweers.metro.AppScope
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import eu.kanade.domain.sync.models.SyncSettings
+import eu.kanade.tachiyomi.data.sync.ItemId
 import eu.kanade.tachiyomi.data.sync.PendingMangaDeletion
 import eu.kanade.tachiyomi.data.sync.SyncManager
+import eu.kanade.tachiyomi.data.sync.SyncedItem
+import eu.kanade.tachiyomi.data.sync.decodeSyncedItems
+import eu.kanade.tachiyomi.data.sync.encodeEntries
 import eu.kanade.tachiyomi.data.sync.models.SyncTriggerOptions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -77,6 +81,10 @@ class SyncPreferences(
     )
     val pendingDeletedManga: Preference<Set<String>> = preferenceStore.getStringSet(
         Preference.appStateKey("sync_pending_deleted_manga"),
+        emptySet(),
+    )
+    private val syncedItemEntries: Preference<Set<String>> = preferenceStore.getStringSet(
+        Preference.appStateKey("sync_source_category_items"),
         emptySet(),
     )
     private val tombstoneMutex = Mutex()
@@ -174,6 +182,15 @@ class SyncPreferences(
         val pending = pendingDeletedManga.get()
         val remaining = pending - deletions.mapTo(mutableSetOf(), PendingMangaDeletion::encode)
         if (remaining.size != pending.size) pendingDeletedManga.set(remaining)
+    }
+
+    internal fun syncedItems(): Map<ItemId, SyncedItem> = decodeSyncedItems(syncedItemEntries.get())
+
+    internal fun setSyncedItems(items: Map<ItemId, SyncedItem>) = syncedItemEntries.set(items.encodeEntries())
+
+    fun resetSyncedItems() {
+        syncedItemEntries.delete()
+        fullSyncRequested.set(true)
     }
 
     suspend fun forgetAllDeletions() = tombstoneMutex.withLock {
