@@ -98,7 +98,7 @@ class BackupRestorer(
 
     suspend fun restore(uri: Uri, options: RestoreOptions, /* SY --> */ replacesMangaCategories: Boolean = false /* SY <-- */) {
         // SY -->
-        this.replacesMangaCategories = isSync && options.categories && replacesMangaCategories
+        this.replacesMangaCategories = restoreReplacesMangaCategories(isSync, options, replacesMangaCategories)
         // SY <--
         val startTime = System.currentTimeMillis()
 
@@ -395,3 +395,8 @@ class BackupRestorer(
         return File("")
     }
 }
+
+// SY -->
+internal fun restoreReplacesMangaCategories(isSync: Boolean, options: RestoreOptions, requested: Boolean): Boolean =
+    isSync && options.categories && requested
+// SY <--
