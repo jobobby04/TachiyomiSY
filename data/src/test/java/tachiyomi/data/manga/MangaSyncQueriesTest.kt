@@ -14,6 +14,7 @@ class MangaSyncQueriesTest {
 
     private val db = InMemoryDatabase()
     private val database = db.database
+    private val repository = MangaRepositoryImpl(db.database, db.driver)
 
     @AfterEach
     fun close() {
@@ -95,6 +96,53 @@ class MangaSyncQueriesTest {
 
         database.mangaQueries.getMangasToSync(0, MangaMapper::mapManga).awaitAsList().shouldBeEmpty()
         database.mangaQueries.getMangasModifiedSince(0, MangaMapper::mapManga).awaitAsList().shouldBeEmpty()
+    }
+
+    @Test
+    fun `raising the versions of categorized manga leaves the others alone`() = runTest {
+        create()
+        insertManga(id = 1, inLibrary = true)
+        insertManga(id = 2, inLibrary = true)
+        db.execute("INSERT INTO category (name, `order`, flags) VALUES ('A', 0, 0)")
+        db.execute("INSERT INTO manga_category (manga_id, category_id) VALUES (1, (SELECT id FROM category WHERE name = 'A'))")
+        val categorizedAt = versionOf(1)
+
+        repository.raiseVersions(categorized = true, tracked = false, customized = false)
+
+        versionOf(1) shouldBe categorizedAt + 1
+        versionOf(2) shouldBe 0
+    }
+
+    @Test
+    fun `raising the versions of tracked and customized manga leaves the others alone`() = runTest {
+        create()
+        insertManga(id = 1, inLibrary = true)
+        insertManga(id = 2, inLibrary = true)
+        insertManga(id = 3, inLibrary = true)
+        db.execute(
+            """
+            INSERT INTO manga_track (
+                manga_id, tracker_id, remote_id, remote_url, title, last_chapter_read, total_chapters, status, score,
+                start_date, finish_date, private
+            ) VALUES (1, 1, 7, '', 't', 0, 0, 0, 0, 0, 0, 0)
+            """.trimIndent(),
+        )
+        db.execute("UPDATE manga SET user_title = 'Mine' WHERE id = 2")
+
+        repository.raiseVersions(categorized = false, tracked = true, customized = true)
+
+        listOf(versionOf(1), versionOf(2), versionOf(3)) shouldBe listOf(1L, 1L, 0L)
+    }
+
+    @Test
+    fun `raising no versions changes nothing`() = runTest {
+        create()
+        insertManga(id = 1, inLibrary = true)
+        db.execute("UPDATE manga SET user_title = 'Mine' WHERE id = 1")
+
+        repository.raiseVersions(categorized = false, tracked = false, customized = false)
+
+        versionOf(1) shouldBe 0
     }
 
     private suspend fun create() {

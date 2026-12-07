@@ -481,6 +481,22 @@ SELECT
     user_title, user_author, user_artist, user_thumbnail_url, user_description, user_genre, user_status
 FROM manga;
 
+raiseVersionOfCategorized:
+UPDATE manga
+SET state_version = state_version + 1
+WHERE id IN (SELECT manga_id FROM manga_category);
+
+raiseVersionOfTracked:
+UPDATE manga
+SET state_version = state_version + 1
+WHERE id IN (SELECT manga_id FROM manga_track);
+
+raiseVersionOfCustomized:
+UPDATE manga
+SET state_version = state_version + 1
+WHERE user_title IS NOT NULL OR user_author IS NOT NULL OR user_artist IS NOT NULL OR user_thumbnail_url IS NOT NULL
+    OR user_description IS NOT NULL OR user_genre IS NOT NULL OR user_status IS NOT NULL;
+
 resetIsSyncing:
 UPDATE manga
 SET state_is_syncing = 0

@@ -77,6 +77,9 @@ interface MangaRepository {
 
     suspend fun resetIsSyncing()
 
+    /** Makes the next sync upload, as the newer copy, every manga that holds one of these parts. */
+    suspend fun raiseVersions(categorized: Boolean, tracked: Boolean, customized: Boolean)
+
     suspend fun updateUserInfo(
         mangaId: Long,
         title: String?,
