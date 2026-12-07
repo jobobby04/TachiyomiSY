@@ -8,6 +8,7 @@ import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.sync.SyncNotifier
 import eu.kanade.tachiyomi.data.sync.fingerprintsFor
 import eu.kanade.tachiyomi.data.sync.fullSyncDue
+import eu.kanade.tachiyomi.data.sync.knownFieldsHeader
 import eu.kanade.tachiyomi.data.sync.recordUnappliedMergeAnswer
 import eu.kanade.tachiyomi.data.sync.settingsCoverage
 import eu.kanade.tachiyomi.data.sync.withoutDeletedSourceCategories
@@ -168,6 +169,7 @@ class SyncYomiSyncService(
                     full = full,
                     deletedCategories = pendingCategories.categoryUids,
                     deletedSourceCategories = pendingCategories.sourceCategoryUids,
+                    knownFields = knownFieldsHeader(syncPreferences.getSyncSettings(), syncPreferences.serverKnownFieldKinds.get()),
                 ),
             )
         } catch (e: SyncYomiException) {
