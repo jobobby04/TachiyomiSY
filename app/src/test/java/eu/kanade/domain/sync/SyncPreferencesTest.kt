@@ -3,7 +3,9 @@ package eu.kanade.domain.sync
 import eu.kanade.tachiyomi.data.sync.ItemId
 import eu.kanade.tachiyomi.data.sync.PendingSourceCategoryDeletion
 import eu.kanade.tachiyomi.data.sync.SOURCE_CATEGORY_ORDER_ID
+import eu.kanade.tachiyomi.data.sync.SettingsRecord
 import eu.kanade.tachiyomi.data.sync.SyncedItem
+import eu.kanade.tachiyomi.data.sync.appPreferenceItemId
 import eu.kanade.tachiyomi.data.sync.sourceCategoryItemId
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -111,5 +113,22 @@ class SyncPreferencesTest {
         prefs.resetSyncedItems()
         assertEquals(emptyMap<ItemId, SyncedItem>(), prefs.syncedItems())
         assertEquals(true, prefs.fullSyncRequested.get())
+    }
+
+    @Test
+    fun `the record of synced settings does not exist until it is stored and is gone after a reset`() {
+        val prefs = syncPreferences(syncService = 1)
+        assertEquals(null, prefs.syncedSettings())
+
+        prefs.setSyncedSettings(SettingsRecord(emptySet(), emptyMap()))
+        assertEquals(emptyMap<ItemId, String>(), prefs.syncedSettings()?.fingerprints)
+
+        val record = mapOf(appPreferenceItemId("theme") to "fingerprint")
+        prefs.setSyncedSettings(SettingsRecord(setOf("appSettings"), record))
+        assertEquals(record, prefs.syncedSettings()?.fingerprints)
+        assertEquals(setOf("appSettings"), prefs.syncedSettings()?.covers)
+
+        prefs.resetSyncedItems()
+        assertEquals(null, prefs.syncedSettings())
     }
 }

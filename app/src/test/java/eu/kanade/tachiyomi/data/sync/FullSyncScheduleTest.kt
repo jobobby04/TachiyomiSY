@@ -19,7 +19,8 @@ class FullSyncScheduleTest {
         cursor: Long = 5,
         requested: Boolean = false,
         lastFull: Instant? = now - 1.hours,
-    ) = fullSyncDue(cursor, requested, lastFull?.toEpochMilliseconds() ?: 0, now)
+        settingsRecorded: Boolean = true,
+    ) = fullSyncDue(cursor, requested, lastFull?.toEpochMilliseconds() ?: 0, settingsRecorded, now)
 
     @Test
     fun `a full sync exactly a week old is not yet due`() {
@@ -54,6 +55,11 @@ class FullSyncScheduleTest {
     @Test
     fun `a device that never finished a full sync is due`() {
         assertTrue(due(lastFull = null))
+    }
+
+    @Test
+    fun `a device without a record of its synced settings is due`() {
+        assertTrue(due(settingsRecorded = false))
     }
 
     @Test

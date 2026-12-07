@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import tachiyomi.core.common.preference.InMemoryPreferenceStore
+import tachiyomi.core.common.preference.Preference
+import tachiyomi.core.common.preference.PreferenceStore
 
 /**
  * SY-specific file
@@ -67,5 +69,43 @@ class SyncApplyTest {
         settle(ApplyOutcome.NOT_WRITTEN, serverValue = false)
 
         assertTrue(preferences.fullSyncRequested.get())
+    }
+
+    private class WriteOrder(private val store: PreferenceStore = InMemoryPreferenceStore()) : PreferenceStore by store {
+        val keys = mutableListOf<String>()
+
+        override fun getBoolean(key: String, defaultValue: Boolean) = recording(store.getBoolean(key, defaultValue))
+
+        override fun getStringSet(key: String, defaultValue: Set<String>) = recording(store.getStringSet(key, defaultValue))
+
+        private fun <T> recording(preference: Preference<T>) = object : Preference<T> by preference {
+            override fun set(value: T) {
+                keys += key()
+                preference.set(value)
+            }
+        }
+    }
+
+    @Test
+    fun `the settings record is written before the full sync flag is handed back`() {
+        val writes = WriteOrder()
+        val recorded = SyncPreferences(writes)
+        recorded.recordUnappliedMergeAnswer(cursor = 9)
+        writes.keys.clear()
+
+        recorded.settleMergeAnswer(ApplyOutcome.APPLIED, fullRequested = false, SettingsRecord(setOf("appSettings"), emptyMap()))
+
+        assertEquals("__APP_STATE_sync_full_requested", writes.keys.last())
+        assertEquals(3, writes.keys.size)
+        assertEquals(emptyMap<ItemId, String>(), recorded.syncedSettings()?.fingerprints)
+    }
+
+    @Test
+    fun `an answer that is not settled writes no settings record`() {
+        preferences.recordUnappliedMergeAnswer(cursor = 9)
+
+        preferences.settleMergeAnswer(ApplyOutcome.RESTORE_FAILED, fullRequested = false, SettingsRecord(emptySet(), emptyMap()))
+
+        assertEquals(null, preferences.syncedSettings())
     }
 }

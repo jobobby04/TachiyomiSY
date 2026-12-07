@@ -52,6 +52,18 @@ class SyncsItemsTest {
         assertEquals(false, syncPreferences(probedHost = "https://old.example").syncsItems())
     }
 
+    @Test
+    fun `a syncyomi v2 server merges for the device whether or not it lists items`() {
+        assertEquals(true, syncPreferences(supportsItems = false).mergesOnServer())
+    }
+
+    @Test
+    fun `a server without v2, another service and a host that was not probed do not merge for the device`() {
+        assertEquals(false, syncPreferences(supportsV2 = false).mergesOnServer())
+        assertEquals(false, syncPreferences(syncService = 2).mergesOnServer())
+        assertEquals(false, syncPreferences(probedHost = "https://old.example").mergesOnServer())
+    }
+
     private companion object {
         const val HOST = "https://sync.example"
     }

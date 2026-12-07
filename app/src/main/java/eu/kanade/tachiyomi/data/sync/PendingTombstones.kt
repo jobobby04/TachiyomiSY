@@ -37,6 +37,7 @@ class PendingTombstones(
         historyRepository.clearAllPendingHistoryDeletions()
     }
 
+    /** The drop runs after the change is observed, so a sync that starts first still uses the old server's records. */
     internal fun dropWhenServerChanges(
         scope: CoroutineScope,
         servers: Flow<SyncServer> = syncPreferences.syncServers(),

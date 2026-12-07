@@ -7,10 +7,13 @@ import eu.kanade.domain.sync.models.SyncSettings
 import eu.kanade.tachiyomi.data.sync.ItemId
 import eu.kanade.tachiyomi.data.sync.PendingMangaDeletion
 import eu.kanade.tachiyomi.data.sync.PendingSourceCategoryDeletion
+import eu.kanade.tachiyomi.data.sync.SettingsRecord
 import eu.kanade.tachiyomi.data.sync.SyncManager
 import eu.kanade.tachiyomi.data.sync.SyncedItem
 import eu.kanade.tachiyomi.data.sync.decodeSyncedItems
+import eu.kanade.tachiyomi.data.sync.decodeSyncedSettings
 import eu.kanade.tachiyomi.data.sync.encodeEntries
+import eu.kanade.tachiyomi.data.sync.encodeSettingEntries
 import eu.kanade.tachiyomi.data.sync.models.SyncTriggerOptions
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -87,6 +90,14 @@ class SyncPreferences(
     )
     private val syncedItemEntries: Preference<Set<String>> = preferenceStore.getStringSet(
         Preference.appStateKey("sync_source_category_items"),
+        emptySet(),
+    )
+    private val syncedSettingEntries: Preference<Set<String>> = preferenceStore.getStringSet(
+        Preference.appStateKey("sync_settings_record"),
+        emptySet(),
+    )
+    private val syncedSettingKinds: Preference<Set<String>> = preferenceStore.getStringSet(
+        Preference.appStateKey("sync_settings_record_kinds"),
         emptySet(),
     )
     private val tombstoneMutex = Mutex()
@@ -202,8 +213,21 @@ class SyncPreferences(
 
     internal fun setSyncedItems(items: Map<ItemId, SyncedItem>) = syncedItemEntries.set(items.encodeEntries())
 
+    /** Null until a sync has settled, which is different from a record that holds no setting yet. */
+    internal fun syncedSettings(): SettingsRecord? {
+        if (!syncedSettingEntries.isSet()) return null
+        return SettingsRecord(syncedSettingKinds.get(), decodeSyncedSettings(syncedSettingEntries.get()))
+    }
+
+    internal fun setSyncedSettings(record: SettingsRecord) {
+        syncedSettingKinds.set(record.covers)
+        syncedSettingEntries.set(record.fingerprints.encodeSettingEntries())
+    }
+
     fun resetSyncedItems() {
         syncedItemEntries.delete()
+        syncedSettingEntries.delete()
+        syncedSettingKinds.delete()
         fullSyncRequested.set(true)
     }
 
@@ -220,8 +244,10 @@ class SyncPreferences(
         combine(syncService.changes(), clientHost.changes(), clientAPIKey.changes(), ::SyncServer)
             .distinctUntilChanged()
 
-    fun syncsItems(): Boolean =
-        isSyncYomiEnabled() && v2ProbedHost.get() == clientHost.get() && serverSupportsV2.get() && serverSupportsItems.get()
+    fun syncsItems(): Boolean = mergesOnServer() && serverSupportsItems.get()
+
+    fun mergesOnServer(): Boolean =
+        isSyncYomiEnabled() && v2ProbedHost.get() == clientHost.get() && serverSupportsV2.get()
 
     fun historyTombstoneDeliverability(): HistoryTombstoneDeliverability {
         if (!isSyncYomiEnabled()) return HistoryTombstoneDeliverability.UNDELIVERABLE
