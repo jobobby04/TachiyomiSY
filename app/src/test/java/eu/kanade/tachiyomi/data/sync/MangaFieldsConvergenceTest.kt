@@ -150,6 +150,24 @@ class MangaFieldsConvergenceTest {
     }
 
     @Test
+    fun `categories a device held before its first recorded sync survive a later upload that does not state them`() {
+        val unstating = Device(server, SyncSettings(categories = false))
+        val y = Device(server)
+        y.manga = copyOf(y.manga).apply { categories = listOf(1, 2) }
+        server.stored = copyOf(y.manga).apply { categories = emptyList() }
+
+        y.sync()
+        unstating.sync()
+        unstating.edit { title = "Renamed" }
+        unstating.sync()
+        y.sync()
+
+        assertEquals("Renamed", y.manga.title)
+        assertEquals(listOf(1L, 2L), server.stored?.categories)
+        assertEquals(listOf(1L, 2L), y.manga.categories)
+    }
+
+    @Test
     fun `tracking and a custom title made while their sync was off reach the server once it is turned on`() {
         val a = Device(server, SyncSettings(tracking = false, customInfo = false))
         a.edit {

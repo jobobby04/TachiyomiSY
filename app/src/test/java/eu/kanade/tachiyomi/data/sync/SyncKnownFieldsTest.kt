@@ -97,7 +97,15 @@ class SyncKnownFieldsTest {
     }
 
     @Test
-    fun `a part turned on since the last sync is found, and nothing on the first sync of this build`() {
+    fun `without a record of the parts synced only categories that are on count as turned on`() {
+        val firstSync = mangaPartsTurnedOn(previous = null, now = SyncSettings().mangaPartsSynced())
+
+        assertEquals(listOf(true, false, false), firstSync.run { listOf(categories, tracking, customInfo) })
+        assertEquals(false, mangaPartsTurnedOn(previous = null, now = SyncSettings(categories = false).mangaPartsSynced()).any)
+    }
+
+    @Test
+    fun `a part turned on since the last sync is found`() {
         val on = SyncSettings().mangaPartsSynced()
         val categoriesOff = SyncSettings(categories = false).mangaPartsSynced()
 
@@ -105,7 +113,6 @@ class SyncKnownFieldsTest {
         assertEquals(false, mangaPartsTurnedOn(previous = categoriesOff, now = on).tracking)
         assertEquals(false, mangaPartsTurnedOn(previous = on, now = categoriesOff).any)
         assertEquals(false, mangaPartsTurnedOn(previous = on, now = on).any)
-        assertEquals(false, mangaPartsTurnedOn(previous = null, now = on).any)
         assertTrue(mangaPartsTurnedOn(previous = emptySet(), now = on).run { categories && tracking && customInfo })
     }
 

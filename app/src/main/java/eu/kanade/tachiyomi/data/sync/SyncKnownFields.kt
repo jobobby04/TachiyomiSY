@@ -64,10 +64,11 @@ internal class MangaPartsTurnedOn(val categories: Boolean, val tracking: Boolean
 
 /**
  * While a part was off the server kept whatever it held, at the version this device kept uploading. Turned on, the
- * device's own values only reach the server from a copy that is newer.
+ * device's own values only reach the server from a copy that is newer. A device without a record may hold categories
+ * the server lost to an older build, and has to state them before it accepts that a manga has none.
  */
 internal fun mangaPartsTurnedOn(previous: Set<String>?, now: Set<String>): MangaPartsTurnedOn {
-    val turnedOn = if (previous == null) emptySet() else now - previous
+    val turnedOn = if (previous == null) now.intersect(setOf(PART_CATEGORIES)) else now - previous
     return MangaPartsTurnedOn(PART_CATEGORIES in turnedOn, PART_TRACKING in turnedOn, PART_CUSTOM_INFO in turnedOn)
 }
 
