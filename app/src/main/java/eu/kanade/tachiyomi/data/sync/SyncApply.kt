@@ -13,11 +13,12 @@ internal enum class ApplyOutcome(val isSettled: Boolean) {
 }
 
 /**
- * A server that merges answers with every category of a manga, so none means it has none. A backup merged on the device
- * also has none for a manga last uploaded by a device that does not sync categories.
+ * A server that merges answers with every category of a manga, so none means it has none. A backup merged on the device,
+ * and a server that cannot keep the fields an upload leaves out, also have none for a manga last uploaded by a device
+ * that does not sync categories.
  */
-internal fun answerListsEveryMangaCategory(protocolV2: Boolean, syncsCategories: Boolean): Boolean =
-    protocolV2 && syncsCategories
+internal fun answerListsEveryMangaCategory(protocolV2: Boolean, syncsCategories: Boolean, serverKnownFieldKinds: Set<String>): Boolean =
+    protocolV2 && syncsCategories && KNOWN_FIELDS_KIND_MANGA in serverKnownFieldKinds
 
 internal fun SyncPreferences.recordUnappliedMergeAnswer(cursor: Long) {
     fullSyncRequested.set(true)

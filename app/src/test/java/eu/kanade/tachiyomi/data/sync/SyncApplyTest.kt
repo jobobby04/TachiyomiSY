@@ -111,8 +111,16 @@ class SyncApplyTest {
 
     @Test
     fun `only an answer merged by the server with categories synced lists every category of a manga`() {
-        assertTrue(answerListsEveryMangaCategory(protocolV2 = true, syncsCategories = true))
-        assertFalse(answerListsEveryMangaCategory(protocolV2 = true, syncsCategories = false))
-        assertFalse(answerListsEveryMangaCategory(protocolV2 = false, syncsCategories = true))
+        val keepsMangaFields = setOf("manga")
+
+        assertTrue(answerListsEveryMangaCategory(protocolV2 = true, syncsCategories = true, keepsMangaFields))
+        assertFalse(answerListsEveryMangaCategory(protocolV2 = true, syncsCategories = false, keepsMangaFields))
+        assertFalse(answerListsEveryMangaCategory(protocolV2 = false, syncsCategories = true, keepsMangaFields))
+    }
+
+    @Test
+    fun `an answer from a server that cannot keep the fields an upload leaves out does not list every category`() {
+        assertFalse(answerListsEveryMangaCategory(protocolV2 = true, syncsCategories = true, emptySet()))
+        assertFalse(answerListsEveryMangaCategory(protocolV2 = true, syncsCategories = true, setOf("chapter")))
     }
 }

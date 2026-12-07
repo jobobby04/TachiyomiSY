@@ -398,7 +398,11 @@ class SyncManager(
             context.workManager,
             backupUri,
             sync = true,
-            replacesMangaCategories = answerListsEveryMangaCategory(protocolV2, syncOptions.categories),
+            replacesMangaCategories = answerListsEveryMangaCategory(
+                protocolV2 = protocolV2,
+                syncsCategories = syncOptions.categories,
+                serverKnownFieldKinds = syncPreferences.serverKnownFieldKinds.get(),
+            ),
             options = RestoreOptions(
                 appSettings = syncOptions.appSettings,
                 sourceSettings = syncOptions.sourceSettings,
