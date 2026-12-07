@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.data.backup.restore
 
+import eu.kanade.tachiyomi.data.backup.models.BackupManga
+import eu.kanade.tachiyomi.data.backup.restore.restorers.answerHasNoCategories
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -17,6 +19,16 @@ class RestoreMangaCategoriesTest {
         assertEquals(false, restoreReplacesMangaCategories(isSync = true, withCategories, requested = false))
         assertEquals(false, restoreReplacesMangaCategories(isSync = true, withoutCategories, requested = true))
         assertEquals(false, restoreReplacesMangaCategories(isSync = false, withCategories, requested = true))
+    }
+
+    @Test
+    fun `only an answered manga that lists no category at all is taken to have none`() {
+        val none = BackupManga(source = 1, url = "/m")
+        val unresolved = BackupManga(source = 1, url = "/m", categories = listOf(9))
+
+        assertEquals(true, answerHasNoCategories(requested = true, none))
+        assertEquals(false, answerHasNoCategories(requested = true, unresolved))
+        assertEquals(false, answerHasNoCategories(requested = false, none))
     }
 
     @Test

@@ -96,7 +96,7 @@ class MangaRestorer(
                     )
                 },
                 mergeSettings = resolveMergeSettings(backupManga),
-                replacesCategories = replacesCategories,
+                replacesCategories = answerHasNoCategories(replacesCategories, backupManga),
                 // SY <--
             )
         }
@@ -144,3 +144,10 @@ class MangaRestorer(
     }
     // SY <--
 }
+
+// SY -->
+
+/** Categories the answer lists but this device could not match are not the same as none. */
+internal fun answerHasNoCategories(requested: Boolean, backupManga: BackupManga): Boolean =
+    requested && backupManga.categories.isEmpty()
+// SY <--
