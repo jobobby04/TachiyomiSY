@@ -134,9 +134,11 @@ class SyncManager(
 
         val itemsMode = syncPreferences.syncsItems()
         val mergesOnServer = syncPreferences.mergesOnServer()
+        val serverKnownFieldKinds = if (mergesOnServer) syncPreferences.serverKnownFieldKinds.get() else emptySet()
+        val serverFeatures = syncPreferences.serverFeatures.get()
         val uploadPlan = mangaUploadPlan(
             options = syncOptions,
-            serverKinds = if (mergesOnServer) syncPreferences.serverKnownFieldKinds.get() else emptySet(),
+            serverKinds = serverKnownFieldKinds,
         )
         val backupOptions = uploadPlan.backupOptions
         if (mergesOnServer) raiseVersionsOfPartsTurnedOn(syncOptions)
@@ -236,6 +238,12 @@ class SyncManager(
             logcat(LogPriority.DEBUG) { "Skip restore, nothing new on the remote" }
             ApplyOutcome.NOTHING_TO_APPLY
         } else {
+            val listsEveryMangaCategory = answerListsEveryMangaCategory(
+                protocolV2 = result.protocolV2,
+                syncsCategories = syncOptions.categories,
+                serverFeatures = serverFeatures,
+                serverKnownFieldKinds = serverKnownFieldKinds,
+            )
             applyRemote(
                 remoteBackup,
                 remoteSettings,
@@ -244,7 +252,7 @@ class SyncManager(
                 syncOptions,
                 itemsMode,
                 sourceCategories.sent,
-                result.protocolV2,
+                listsEveryMangaCategory,
             )
         }
         val settledSettings = if (settingsAsDelta && result.protocolV2 && outcome.isSettled) {
@@ -292,7 +300,7 @@ class SyncManager(
         syncOptions: SyncSettings,
         itemsMode: Boolean,
         sentItems: Map<ItemId, SyncedItem>,
-        protocolV2: Boolean,
+        listsEveryMangaCategory: Boolean,
     ): ApplyOutcome {
         val changedManga = mangaToRestore(remoteBackup)
         val sourceCategoryPlan = planSourceCategories(
@@ -388,12 +396,7 @@ class SyncManager(
             context.workManager,
             backupUri,
             sync = true,
-            replacesMangaCategories = answerListsEveryMangaCategory(
-                protocolV2 = protocolV2,
-                syncsCategories = syncOptions.categories,
-                serverFeatures = syncPreferences.serverFeatures.get(),
-                serverKnownFieldKinds = syncPreferences.serverKnownFieldKinds.get(),
-            ),
+            replacesMangaCategories = listsEveryMangaCategory,
             options = RestoreOptions(
                 appSettings = syncOptions.appSettings,
                 sourceSettings = syncOptions.sourceSettings,
