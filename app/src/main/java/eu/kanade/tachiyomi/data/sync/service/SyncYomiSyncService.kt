@@ -6,8 +6,10 @@ import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.sync.SyncNotifier
+import eu.kanade.tachiyomi.data.sync.fingerprintsFor
 import eu.kanade.tachiyomi.data.sync.fullSyncDue
 import eu.kanade.tachiyomi.data.sync.recordUnappliedMergeAnswer
+import eu.kanade.tachiyomi.data.sync.settingsCoverage
 import eu.kanade.tachiyomi.data.sync.withoutDeletedSourceCategories
 import eu.kanade.tachiyomi.util.system.isPreviewBuildType
 import exh.syDebugVersion
@@ -195,6 +197,7 @@ class SyncYomiSyncService(
             cursor = syncPreferences.syncCursor.get(),
             fullRequested = syncPreferences.fullSyncRequested.get(),
             lastFullSyncMillis = syncPreferences.lastFullSync.get(),
+            settingsRecorded = syncPreferences.syncedSettings().fingerprintsFor(syncPreferences.getSyncSettings().settingsCoverage()) != null,
             now = Clock.System.now(),
         )
     }

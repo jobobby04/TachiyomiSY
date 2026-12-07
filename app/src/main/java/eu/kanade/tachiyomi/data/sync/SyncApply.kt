@@ -17,6 +17,9 @@ internal fun SyncPreferences.recordUnappliedMergeAnswer(cursor: Long) {
     syncCursor.set(cursor)
 }
 
-internal fun SyncPreferences.settleMergeAnswer(outcome: ApplyOutcome, fullRequested: Boolean) {
-    if (outcome.isSettled) fullSyncRequested.set(fullRequested)
+/** The record is written first: a sync cut short in between stays flagged for a full sync, which settles it again. */
+internal fun SyncPreferences.settleMergeAnswer(outcome: ApplyOutcome, fullRequested: Boolean, settings: SettingsRecord? = null) {
+    if (!outcome.isSettled) return
+    settings?.let(::setSyncedSettings)
+    fullSyncRequested.set(fullRequested)
 }

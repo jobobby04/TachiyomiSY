@@ -150,6 +150,9 @@ class SyncManager(
         }
 
         val itemsMode = syncPreferences.syncsItems()
+        val settingsAsDelta = syncPreferences.mergesOnServer()
+        val settingsRecord = syncPreferences.syncedSettings()
+        val settingsCoverage = syncOptions.settingsCoverage()
 
         pendingTombstones.dropHistoryNoServerCanReceive()
 
@@ -171,15 +174,21 @@ class SyncManager(
             now = syncStart,
             protoBuf = protoBuf,
         )
+        val localSettings = localSettings(backupManga.mapTo(mutableSetOf()) { it.source }, backupOptions, settingsAsDelta)
+        val settingsUpload = if (settingsAsDelta) {
+            settingsUpload(localSettings, settingsRecord.fingerprintsFor(settingsCoverage), protoBuf)
+        } else {
+            SettingsUpload(localSettings, emptyMap())
+        }
         val backup = Backup(
             backupManga = backupManga,
             backupCategories = backupCreator.backupCategories(backupOptions),
-            backupSources = backupCreator.backupSources(backupManga.mapTo(mutableSetOf()) { it.source }),
-            backupPreferences = backupCreator.backupAppPreferences(backupOptions),
-            backupSourcePreferences = backupCreator.backupSourcePreferences(backupOptions),
-            backupExtensionStores = backupCreator.backupExtensionStores(backupOptions),
+            backupSources = settingsUpload.items.sources,
+            backupPreferences = settingsUpload.items.preferences,
+            backupSourcePreferences = settingsUpload.items.sourcePreferences,
+            backupExtensionStores = settingsUpload.items.extensionStores,
 
-            backupSavedSearches = backupCreator.backupSavedSearches(backupOptions),
+            backupSavedSearches = settingsUpload.items.savedSearches,
             backupSourceCategories = sourceCategories.legacy,
             items = sourceCategories.items,
         )
@@ -201,6 +210,7 @@ class SyncManager(
         }
 
         val nothingNew = result.hasNothingNew(uploaded = syncData.backup)
+        val remoteSettings = remoteBackup.settingsItems().let { if (settingsAsDelta) it.forServerMerge() else it }
 
         if (!nothingNew && remoteBackup.deletions.isNotEmpty()) {
             val library = LocalLibrary(
@@ -236,9 +246,22 @@ class SyncManager(
             logcat(LogPriority.DEBUG) { "Skip restore, nothing new on the remote" }
             ApplyOutcome.NOTHING_TO_APPLY
         } else {
-            applyRemote(remoteBackup, backup, syncOptions, itemsMode, sourceCategories.sent)
+            applyRemote(remoteBackup, remoteSettings, backup, localSettings, syncOptions, itemsMode, sourceCategories.sent)
         }
-        if (result.protocolV2) syncPreferences.settleMergeAnswer(outcome, result.fullRequested)
+        val settledSettings = if (settingsAsDelta && result.protocolV2 && outcome.isSettled) {
+            settledSettings(
+                stored = settingsRecord,
+                covers = settingsCoverage,
+                sent = settingsUpload.sent,
+                answered = if (nothingNew) SettingsItems() else remoteSettings,
+                before = localSettings,
+                answerIsFull = !nothingNew && (full || result.fullRequested),
+                options = backupOptions,
+            )
+        } else {
+            null
+        }
+        if (result.protocolV2) syncPreferences.settleMergeAnswer(outcome, result.fullRequested, settledSettings)
         if (itemsMode && syncOptions.sourceCategories && outcome.isSettled) {
             settleSourceCategoryItems(remoteBackup.items, sourceCategories.sent)
         }
@@ -264,7 +287,9 @@ class SyncManager(
 
     private suspend fun applyRemote(
         remoteBackup: Backup,
+        remoteSettings: SettingsItems,
         backup: Backup,
+        localSettings: SettingsItems,
         syncOptions: SyncSettings,
         itemsMode: Boolean,
         sentItems: Map<ItemId, SyncedItem>,
@@ -290,12 +315,12 @@ class SyncManager(
             backupManga = changedManga,
             backupCategories = remoteBackup.backupCategories,
             // a v2 delta only carries changed sources
-            backupSources = remoteBackup.backupSources.ifEmpty { backup.backupSources },
-            backupPreferences = remoteBackup.backupPreferences,
-            backupSourcePreferences = remoteBackup.backupSourcePreferences,
-            backupExtensionStores = remoteBackup.backupExtensionStores,
+            backupSources = remoteSettings.sources.ifEmpty { localSettings.sources },
+            backupPreferences = remoteSettings.preferences,
+            backupSourcePreferences = remoteSettings.sourcePreferences,
+            backupExtensionStores = remoteSettings.extensionStores,
 
-            backupSavedSearches = remoteBackup.backupSavedSearches,
+            backupSavedSearches = remoteSettings.savedSearches,
             backupSourceCategories = sourceCategoryPlan.restore,
             items = emptyList(),
         )
@@ -303,15 +328,15 @@ class SyncManager(
         val hasMangaChanges = changedManga.isNotEmpty()
         val hasCategoryChanges = categoriesDiffer(backup.backupCategories, remoteBackup.backupCategories)
         // a v2 delta leaves out the sections nothing changed in; an absent section is not a change
-        val hasSourceChanges = newSyncData.backupSources != backup.backupSources
-        val hasPreferenceChanges = remoteBackup.backupPreferences.isNotEmpty() &&
-            remoteBackup.backupPreferences != backup.backupPreferences
-        val hasSourcePreferenceChanges = remoteBackup.backupSourcePreferences.isNotEmpty() &&
-            remoteBackup.backupSourcePreferences != backup.backupSourcePreferences
-        val hasExtensionRepoChanges = remoteBackup.backupExtensionStores.isNotEmpty() &&
-            extensionStoresDiffer(backup.backupExtensionStores, remoteBackup.backupExtensionStores)
-        val hasSavedSearchChanges = remoteBackup.backupSavedSearches.isNotEmpty() &&
-            remoteBackup.backupSavedSearches != backup.backupSavedSearches
+        val hasSourceChanges = newSyncData.backupSources != localSettings.sources
+        val hasPreferenceChanges = remoteSettings.preferences.isNotEmpty() &&
+            remoteSettings.preferences != localSettings.preferences
+        val hasSourcePreferenceChanges = remoteSettings.sourcePreferences.isNotEmpty() &&
+            remoteSettings.sourcePreferences != localSettings.sourcePreferences
+        val hasExtensionRepoChanges = remoteSettings.extensionStores.isNotEmpty() &&
+            extensionStoresDiffer(localSettings.extensionStores, remoteSettings.extensionStores)
+        val hasSavedSearchChanges = remoteSettings.savedSearches.isNotEmpty() &&
+            remoteSettings.savedSearches != localSettings.savedSearches
         val hasSourceCategoryChanges = sourceCategoryPlan.changed
 
         if (!hasMangaChanges && !hasCategoryChanges && !hasSourceChanges &&
@@ -391,6 +416,38 @@ class SyncManager(
             settleSourceCategoryDeletions(sourceCategoryPlan)
         }
         return ApplyOutcome.APPLIED
+    }
+
+    private suspend fun localSettings(sourceIds: Set<Long>, options: BackupOptions, forServerMerge: Boolean): SettingsItems {
+        val settings = SettingsItems(
+            sources = backupCreator.backupSources(sourceIds),
+            preferences = backupCreator.backupAppPreferences(options),
+            sourcePreferences = backupCreator.backupSourcePreferences(options),
+            extensionStores = backupCreator.backupExtensionStores(options),
+            savedSearches = backupCreator.backupSavedSearches(options),
+        )
+        return if (forServerMerge) settings.forServerMerge() else settings
+    }
+
+    /** A setting changed between the restore and the read of what the device holds after it is recorded as synced. */
+    private suspend fun settledSettings(
+        stored: SettingsRecord?,
+        covers: Set<String>,
+        sent: Map<ItemId, String>,
+        answered: SettingsItems,
+        before: SettingsItems,
+        answerIsFull: Boolean,
+        options: BackupOptions,
+    ): SettingsRecord {
+        val answeredFingerprints = answered.fingerprints(protoBuf)
+        val beforeFingerprints = before.fingerprints(protoBuf)
+        val afterFingerprints = if (answeredFingerprints.isEmpty()) {
+            beforeFingerprints
+        } else {
+            val sourceIds = (before.sources + answered.sources).mapTo(mutableSetOf()) { it.sourceId }
+            localSettings(sourceIds, options, forServerMerge = true).fingerprints(protoBuf)
+        }
+        return settledSettings(stored, covers, sent, answeredFingerprints, beforeFingerprints, afterFingerprints, answerIsFull)
     }
 
     private suspend fun settleSourceCategoryItems(answer: List<BackupSyncItem>, sent: Map<ItemId, SyncedItem>) {
