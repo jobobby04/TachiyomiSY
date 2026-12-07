@@ -92,7 +92,14 @@ class BackupRestorer(
      */
     private var sourceMapping: Map<Long, String> = emptyMap()
 
-    suspend fun restore(uri: Uri, options: RestoreOptions) {
+    // SY -->
+    private var replacesMangaCategories = false
+    // SY <--
+
+    suspend fun restore(uri: Uri, options: RestoreOptions, /* SY --> */ replacesMangaCategories: Boolean = false /* SY <-- */) {
+        // SY -->
+        this.replacesMangaCategories = isSync && options.categories && replacesMangaCategories
+        // SY <--
         val startTime = System.currentTimeMillis()
 
         restoreFromFile(uri, options)
@@ -279,7 +286,7 @@ class BackupRestorer(
             .collect { chunk ->
                 val restoredAsBatch = try {
                     ensureActive()
-                    mangaRestorer.restore(chunk, backupCategories)
+                    mangaRestorer.restore(chunk, backupCategories, /* SY --> */ replacesMangaCategories /* SY <-- */)
                     true
                 } catch (e: Exception) {
                     ensureActive()
@@ -294,7 +301,7 @@ class BackupRestorer(
                         ensureActive()
 
                         try {
-                            mangaRestorer.restore(listOf(it), backupCategories)
+                            mangaRestorer.restore(listOf(it), backupCategories, /* SY --> */ replacesMangaCategories /* SY <-- */)
                         } catch (e: Exception) {
                             ensureActive()
                             val sourceName = sourceMapping[it.source] ?: it.source.toString()

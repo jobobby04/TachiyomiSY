@@ -108,4 +108,11 @@ class SyncApplyTest {
 
         assertEquals(null, preferences.syncedSettings())
     }
+
+    @Test
+    fun `only an answer merged by the server with categories synced lists every category of a manga`() {
+        assertTrue(answerListsEveryMangaCategory(protocolV2 = true, syncsCategories = true))
+        assertFalse(answerListsEveryMangaCategory(protocolV2 = true, syncsCategories = false))
+        assertFalse(answerListsEveryMangaCategory(protocolV2 = false, syncsCategories = true))
+    }
 }

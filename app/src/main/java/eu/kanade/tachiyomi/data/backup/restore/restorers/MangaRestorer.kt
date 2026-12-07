@@ -52,6 +52,9 @@ class MangaRestorer(
     suspend fun restore(
         backupMangas: List<BackupManga>,
         backupCategories: List<BackupCategory>,
+        // SY -->
+        replacesCategories: Boolean = false,
+        // SY <--
     ) {
         val dbCategoriesByName = getCategories.await().associateBy { it.name }
         val backupCategoriesByOrder = backupCategories.associateBy { it.order }
@@ -93,6 +96,7 @@ class MangaRestorer(
                     )
                 },
                 mergeSettings = resolveMergeSettings(backupManga),
+                replacesCategories = replacesCategories,
                 // SY <--
             )
         }

@@ -246,7 +246,16 @@ class SyncManager(
             logcat(LogPriority.DEBUG) { "Skip restore, nothing new on the remote" }
             ApplyOutcome.NOTHING_TO_APPLY
         } else {
-            applyRemote(remoteBackup, remoteSettings, backup, localSettings, syncOptions, itemsMode, sourceCategories.sent)
+            applyRemote(
+                remoteBackup,
+                remoteSettings,
+                backup,
+                localSettings,
+                syncOptions,
+                itemsMode,
+                sourceCategories.sent,
+                result.protocolV2,
+            )
         }
         val settledSettings = if (settingsAsDelta && result.protocolV2 && outcome.isSettled) {
             settledSettings(
@@ -293,6 +302,7 @@ class SyncManager(
         syncOptions: SyncSettings,
         itemsMode: Boolean,
         sentItems: Map<ItemId, SyncedItem>,
+        protocolV2: Boolean,
     ): ApplyOutcome {
         val changedManga = mangaToRestore(remoteBackup)
         val sourceCategoryPlan = planSourceCategories(
@@ -388,6 +398,7 @@ class SyncManager(
             context.workManager,
             backupUri,
             sync = true,
+            replacesMangaCategories = answerListsEveryMangaCategory(protocolV2, syncOptions.categories),
             options = RestoreOptions(
                 appSettings = syncOptions.appSettings,
                 sourceSettings = syncOptions.sourceSettings,
