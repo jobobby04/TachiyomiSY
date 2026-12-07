@@ -15,6 +15,8 @@ data class RestoredManga(
     // SY -->
     val mergedEntries: List<RestoredMergedEntry> = emptyList(),
     val mergeSettings: RestoredMergeSettings? = null,
+    /** Whether [categoryIds] is every category of the entry, so that an empty list means it has none. */
+    val replacesCategories: Boolean = false,
     // SY <--
 )
 

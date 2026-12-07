@@ -78,7 +78,7 @@ class RestoreRepositoryImpl(
             else -> updateManga(mergeManga(entry.manga, dbManga, /* SY --> */ isSync /* SY <-- */), /* SY --> */ syncingFlag /* SY <-- */)
         }
 
-        if (entry.categoryIds.isNotEmpty() /* SY --> */ && !keepsLocalManga /* SY <-- */) {
+        if ((entry.categoryIds.isNotEmpty() /* SY --> */ || entry.replacesCategories) && !keepsLocalManga /* SY <-- */) {
             mangaRepository.setMangaCategories(manga.id, entry.categoryIds)
         }
         restoreChapters(manga, entry.chapters, /* SY --> */ syncingFlag /* SY <-- */)
