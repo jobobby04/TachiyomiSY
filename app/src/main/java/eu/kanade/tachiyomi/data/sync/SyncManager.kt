@@ -190,7 +190,13 @@ class SyncManager(
         val nothingNew = result.hasNothingNew(uploaded = syncData.backup)
 
         if (!nothingNew && remoteBackup.deletions.isNotEmpty()) {
-            val library = LocalLibrary(mangaRepository, chapterRepository, historyRepository, categoryRepository)
+            val library = LocalLibrary(
+                mangaRepository,
+                chapterRepository,
+                historyRepository,
+                categoryRepository,
+                sourceCategoryRepository,
+            )
             applyDeletions(deletionPlan(remoteBackup.deletions), library, syncOptions)
         }
 
