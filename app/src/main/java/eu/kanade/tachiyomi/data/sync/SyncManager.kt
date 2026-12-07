@@ -66,6 +66,7 @@ class SyncManager(
     private val mangaRestorerFactory: MangaRestorer.Factory,
     private val sourceCategoryRepository: SourceCategoryRepository,
     private val pendingTombstones: PendingTombstones,
+    private val chapterActions: SyncChapterActions,
 ) {
     private val backupCreator: BackupCreator = backupCreatorFactory.create(false)
     private val mangaRestorer: MangaRestorer = mangaRestorerFactory.create(true)
@@ -315,6 +316,9 @@ class SyncManager(
             return ApplyOutcome.NOTHING_TO_APPLY
         }
 
+        // the restore overwrites local chapter state, so remember it to apply the download rules afterwards
+        val chaptersBeforeRestore = chapterActions.snapshot(changedManga)
+
         val backupUri = writeSyncDataToCache(context, newSyncData)
         logcat(LogPriority.DEBUG) { "Got Backup Uri: $backupUri" }
         if (backupUri == null) return ApplyOutcome.NOT_WRITTEN
@@ -335,7 +339,16 @@ class SyncManager(
                 sourceCategories = syncOptions.sourceCategories,
             ),
         )
-        return if (applied) ApplyOutcome.APPLIED else ApplyOutcome.RESTORE_FAILED
+        if (!applied) return ApplyOutcome.RESTORE_FAILED
+
+        try {
+            chapterActions.apply(chaptersBeforeRestore)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            // the restore already succeeded, so the sync is still applied
+            logcat(LogPriority.ERROR, e) { "Failed to apply download rules after sync" }
+        }
+        return ApplyOutcome.APPLIED
     }
 
     private fun finishWithSuccess(syncStart: Long, message: String) {
