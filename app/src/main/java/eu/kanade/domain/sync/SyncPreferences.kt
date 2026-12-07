@@ -70,6 +70,10 @@ class SyncPreferences(
         Preference.appStateKey("sync_server_supports_items"),
         false,
     )
+    val serverKnownFieldKinds: Preference<Set<String>> = preferenceStore.getStringSet(
+        Preference.appStateKey("sync_server_known_field_kinds"),
+        emptySet(),
+    )
     val v2ProbedAtMillis: Preference<Long> = preferenceStore.getLong(Preference.appStateKey("sync_v2_probed_at"), 0L)
     val v2ProbedHost: Preference<String> = preferenceStore.getString(Preference.appStateKey("sync_v2_probed_host"), "")
     val pendingDeletedCategoryUids: Preference<Set<String>> = preferenceStore.getStringSet(

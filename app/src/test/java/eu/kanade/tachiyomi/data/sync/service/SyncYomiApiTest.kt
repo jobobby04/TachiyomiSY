@@ -160,6 +160,34 @@ class SyncYomiApiTest {
     }
 
     @Test
+    fun `a merge names the fields it carries, again on a retry, and sends no such header without them`() = runTest {
+        val server = FakeSyncServer(
+            drop(),
+            reply(200, encoded(backup()), answerHeaders()),
+            reply(200, encoded(backup()), answerHeaders()),
+        )
+
+        api(server).merge(MergeRequest(backup("/a"), cursor = 3, full = false, knownFields = "manga=1,2,106,109"))
+        api(server).merge(MergeRequest(backup("/a"), cursor = 3, full = false))
+
+        assertEquals(listOf("manga=1,2,106,109", "manga=1,2,106,109", null), server.requests.map { it.header("X-Sync-Known-Fields") })
+    }
+
+    @Test
+    fun `the kinds a server keeps fields for are read only with the feature`() = runTest {
+        val server = FakeSyncServer(
+            reply(200, """{"features":["items","known-fields"],"knownFields":{"kinds":["manga","chapter"]}}"""),
+            reply(200, """{"features":["items"],"knownFields":{"kinds":["manga"]}}"""),
+            reply(200, """{"features":["known-fields"]}"""),
+        )
+        val api = api(server)
+
+        assertEquals(setOf("manga", "chapter"), api.capabilities().knownFieldKinds)
+        assertEquals(emptySet<String>(), api.capabilities().knownFieldKinds)
+        assertEquals(emptySet<String>(), api.capabilities().knownFieldKinds)
+    }
+
+    @Test
     fun `an old server answers 404 and has no v2`() = runTest {
         val server = FakeSyncServer(reply(404))
 

@@ -27,7 +27,7 @@ internal class CapabilityProbe(
     suspend fun supportsV2(): Boolean {
         val host = syncPreferences.clientHost.get()
         val sameHost = syncPreferences.v2ProbedHost.get() == host
-        if (sameHost && !isStale()) return syncPreferences.serverSupportsV2.get()
+        if (sameHost && !isStale() && syncPreferences.serverKnownFieldKinds.isSet()) return syncPreferences.serverSupportsV2.get()
 
         val capabilities = try {
             fetch()
@@ -41,6 +41,7 @@ internal class CapabilityProbe(
         syncPreferences.v2ProbedHost.set(host)
         syncPreferences.serverSupportsV2.set(capabilities.v2)
         syncPreferences.serverSupportsItems.set(capabilities.items)
+        syncPreferences.serverKnownFieldKinds.set(capabilities.knownFieldKinds)
         syncPreferences.v2ProbedAtMillis.set(now().toEpochMilliseconds())
         logcat(LogPriority.INFO) { "SyncYomi server supports protocol v2: ${capabilities.v2}, items: ${capabilities.items}" }
         return capabilities.v2
