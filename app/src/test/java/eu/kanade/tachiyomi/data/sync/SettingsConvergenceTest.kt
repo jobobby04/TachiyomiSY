@@ -22,16 +22,19 @@ class SettingsConvergenceTest {
         class Answer(val items: SettingsItems, val cursor: Long, val fullRequested: Boolean)
 
         private val entries = linkedMapOf<ItemId, Entry>()
+        private val mangaSources = linkedSetOf<Long>()
         private var seq = 0L
         var lastUploaded = 0
         var lastWritten = 0
 
         fun wipe() {
             entries.clear()
+            mangaSources.clear()
             seq = 0
         }
 
-        fun merge(device: String, cursor: Long, full: Boolean, upload: SettingsItems): Answer {
+        fun merge(device: String, cursor: Long, full: Boolean, upload: SettingsItems, librarySources: Set<Long> = emptySet()): Answer {
+            mangaSources += librarySources
             val cursorIsAhead = cursor > seq
             val uploaded = upload.fingerprints(ProtoBuf)
             lastUploaded = uploaded.size
@@ -44,7 +47,9 @@ class SettingsConvergenceTest {
             }
             val everything = full || cursor == 0L || cursorIsAhead
             val returned = entries.values.filter { everything || (it.seq > cursor && it.writer != device) }
-            return Answer(returned.fold(SettingsItems()) { all, entry -> all + entry.items }, seq, fullRequested = cursorIsAhead)
+            val unnamed = mangaSources.filter { everything && ItemId(SOURCE_KIND, it.toString()) !in entries }
+            val placeholders = SettingsItems(sources = unnamed.map { BackupSource(sourceId = it) })
+            return Answer(returned.fold(placeholders) { all, entry -> all + entry.items }, seq, fullRequested = cursorIsAhead)
         }
     }
 
@@ -65,11 +70,13 @@ class SettingsConvergenceTest {
         fun valueOf(key: String) = (settings.preferences.singleOrNull { it.key == key }?.value as StringPreferenceValue?)?.value
 
         private fun synced(items: SettingsItems) =
-            items.withoutDeviceSpecific().only { it.kind != APP_PREFERENCE_KIND || syncsAppSettings }
+            items.forServerMerge().only { it.kind != APP_PREFERENCE_KIND || syncsAppSettings }
+
+        private fun hasName(sourceId: Long) = settings.sources.any { it.sourceId == sourceId && it.name.isNotBlank() }
 
         private fun restore(items: SettingsItems) = hold(
             SettingsItems(
-                sources = items.sources,
+                sources = items.sources.filter { it.name.isNotBlank() && !hasName(it.sourceId) },
                 preferences = items.preferences,
                 sourcePreferences = items.sourcePreferences,
                 extensionStores = items.extensionStores.map {
@@ -79,9 +86,13 @@ class SettingsConvergenceTest {
             ),
         )
 
+        fun nameOf(sourceId: Long) = settings.sources.single { it.sourceId == sourceId }.name
+
+        private fun librarySources() = settings.sources.mapTo(mutableSetOf()) { it.sourceId }
+
         fun sync(full: Boolean? = null, crashAfterRestore: Boolean = false) {
             if (!syncsSettingsAsDelta) {
-                cursor = server.merge(id, cursor, full ?: (cursor == 0L), settings).cursor
+                cursor = server.merge(id, cursor, full ?: (cursor == 0L), settings, librarySources()).cursor
                 return
             }
             val covers = if (syncsAppSettings) setOf("appSettings") else emptySet()
@@ -89,7 +100,7 @@ class SettingsConvergenceTest {
             val sendsAll = full ?: (cursor == 0L || usable == null || fullRequested)
             val local = synced(settings)
             val upload = settingsUpload(local, usable, ProtoBuf)
-            val answer = server.merge(id, cursor, sendsAll, upload.items)
+            val answer = server.merge(id, cursor, sendsAll, upload.items, librarySources())
             cursor = answer.cursor
             fullRequested = true
 
@@ -272,7 +283,11 @@ class SettingsConvergenceTest {
         b.sync()
 
         assertEquals(0, server.lastWritten)
-        assertEquals(a.settings.fingerprints(ProtoBuf), b.settings.fingerprints(ProtoBuf))
+        assertEquals("7", b.nameOf(7))
+        assertEquals(
+            a.settings.only { it.kind != SOURCE_KIND }.fingerprints(ProtoBuf),
+            b.settings.only { it.kind != SOURCE_KIND }.fingerprints(ProtoBuf),
+        )
         assertEquals("medium", b.settings.sourcePreferences.flatMap { it.prefs }.single { it.key == "quality" }.value.let { (it as StringPreferenceValue).value })
         assertQuiet(a, b)
     }
@@ -356,8 +371,66 @@ class SettingsConvergenceTest {
         assertQuiet(a)
     }
 
+    private fun sources(vararg names: String) =
+        SettingsItems(sources = names.mapIndexed { index, name -> BackupSource(name, sourceId = index + 1L) })
+
+    @Test
+    fun `a device with named sources has uploaded them to an empty server after its second sync`() {
+        a.hold(sources("One", "Two"))
+
+        a.sync()
+        assertEquals(0, server.lastUploaded)
+        a.sync()
+
+        assertEquals(2, server.lastUploaded)
+        assertEquals(2, server.lastWritten)
+        assertEquals(listOf("One", "Two"), listOf(a.nameOf(1), a.nameOf(2)))
+        assertQuiet(a)
+    }
+
+    @Test
+    fun `a device without the extensions never uploads its unnamed sources and receives the names`() {
+        a.hold(sources("One", "Two"))
+        b.hold(sources("", ""))
+        rounds(2, a)
+
+        b.sync()
+        assertEquals(0, server.lastUploaded)
+        b.sync()
+
+        assertEquals(0, server.lastUploaded)
+        assertEquals(listOf("One", "Two"), listOf(b.nameOf(1), b.nameOf(2)))
+        a.sync(full = true)
+        assertEquals(listOf("One", "Two"), listOf(a.nameOf(1), a.nameOf(2)))
+        assertQuiet(a, b)
+    }
+
+    @Test
+    fun `an unnamed source that syncs first does not keep the name from going up later`() {
+        a.hold(sources("One"))
+        b.hold(sources(""))
+
+        rounds(2, b, a)
+        b.sync(full = true)
+
+        assertEquals("One", b.nameOf(1))
+        assertQuiet(a, b)
+    }
+
+    @Test
+    fun `two devices that both lack a source name write nothing`() {
+        a.hold(sources(""))
+        b.hold(sources(""))
+
+        repeat(3) { assertQuiet(a, b) }
+        a.sync(full = true)
+        assertEquals(0, server.lastWritten)
+        assertEquals("", a.nameOf(1))
+    }
+
     private companion object {
         val APP_PREFERENCE_KIND = appPreferenceItemId("").kind
+        const val SOURCE_KIND = "source"
 
         operator fun SettingsItems.plus(other: SettingsItems) = SettingsItems(
             sources = sources + other.sources,

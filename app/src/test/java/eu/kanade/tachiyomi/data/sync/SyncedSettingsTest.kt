@@ -134,6 +134,13 @@ class SyncedSettingsTest {
     ) = settledSettings(stored?.let { SettingsRecord(storedCovers, it) }, covers, sent, answered, before, after, answerIsFull)
 
     @Test
+    fun `a source without a name is neither uploaded nor taken from an answer`() {
+        val items = SettingsItems(sources = listOf(BackupSource("", 7), BackupSource(" ", 8), BackupSource("Named", 9)))
+
+        assertEquals(listOf(9L), items.forServerMerge().sources.map { it.sourceId })
+    }
+
+    @Test
     fun `what was uploaded is recorded and the rest of the record is kept`() {
         val other = appPreferenceItemId("other")
 

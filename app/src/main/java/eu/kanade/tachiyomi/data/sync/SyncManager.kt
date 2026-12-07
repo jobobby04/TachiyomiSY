@@ -210,7 +210,7 @@ class SyncManager(
         }
 
         val nothingNew = result.hasNothingNew(uploaded = syncData.backup)
-        val remoteSettings = remoteBackup.settingsItems().let { if (settingsAsDelta) it.withoutDeviceSpecific() else it }
+        val remoteSettings = remoteBackup.settingsItems().let { if (settingsAsDelta) it.forServerMerge() else it }
 
         if (!nothingNew && remoteBackup.deletions.isNotEmpty()) {
             val library = LocalLibrary(
@@ -426,7 +426,7 @@ class SyncManager(
             extensionStores = backupCreator.backupExtensionStores(options),
             savedSearches = backupCreator.backupSavedSearches(options),
         )
-        return if (forServerMerge) settings.withoutDeviceSpecific() else settings
+        return if (forServerMerge) settings.forServerMerge() else settings
     }
 
     /** A setting changed between the restore and the read of what the device holds after it is recorded as synced. */

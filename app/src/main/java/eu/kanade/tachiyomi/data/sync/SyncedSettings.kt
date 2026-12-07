@@ -80,6 +80,15 @@ internal fun SettingsItems.only(keep: (ItemId) -> Boolean) = SettingsItems(
 internal fun SettingsItems.withoutDeviceSpecific(): SettingsItems =
     only { it.kind != ITEM_KIND_APP_PREFERENCE || it.key !in DEVICE_SPECIFIC_PREFERENCE_KEYS }
 
+/**
+ * The server lists a source it holds no name for with an empty one, and a device without the extension has none to give:
+ * neither is a name to record, restore or upload.
+ */
+internal fun SettingsItems.forServerMerge(): SettingsItems {
+    val unnamed = sources.filter { it.name.isBlank() }.mapTo(mutableSetOf()) { it.itemId() }
+    return withoutDeviceSpecific().only { it !in unnamed }
+}
+
 internal fun SettingsItems.fingerprints(protoBuf: ProtoBuf): Map<ItemId, String> = buildMap {
     sources.forEach { put(it.itemId(), digest(protoBuf.encodeToByteArray(BackupSource.serializer(), it))) }
     preferences.forEach { put(appPreferenceItemId(it.key), it.fingerprint(protoBuf)) }
