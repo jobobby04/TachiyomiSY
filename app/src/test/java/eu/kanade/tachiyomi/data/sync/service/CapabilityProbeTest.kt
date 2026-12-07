@@ -44,6 +44,21 @@ class CapabilityProbeTest {
         preferences.serverSupportsItems.set(items)
         preferences.v2ProbedAtMillis.set(probedAt.toEpochMilliseconds())
         preferences.serverKnownFieldKinds.set(emptySet())
+        preferences.serverFeatures.set(emptySet())
+    }
+
+    @Test
+    fun `the features of the server are stored and a feature it lost is dropped at the next refresh`() = runTest {
+        answer = { ServerCapabilities(v2 = true, items = true, knownFieldKinds = setOf("manga"), features = setOf("items", "known-fields")) }
+        probe().supportsV2()
+        assertEquals(setOf("items", "known-fields"), preferences.serverFeatures.get())
+
+        preferences.v2ProbedAtMillis.set((now - 25.hours).toEpochMilliseconds())
+        answer = { ServerCapabilities(v2 = true, items = true, features = setOf("items")) }
+        probe().supportsV2()
+
+        assertEquals(setOf("items"), preferences.serverFeatures.get())
+        assertEquals(emptySet<String>(), preferences.serverKnownFieldKinds.get())
     }
 
     @Test

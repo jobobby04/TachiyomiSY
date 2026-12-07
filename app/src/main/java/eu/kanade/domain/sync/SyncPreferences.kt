@@ -70,6 +70,10 @@ class SyncPreferences(
         Preference.appStateKey("sync_server_supports_items"),
         false,
     )
+    val serverFeatures: Preference<Set<String>> = preferenceStore.getStringSet(
+        Preference.appStateKey("sync_server_features"),
+        emptySet(),
+    )
     val serverKnownFieldKinds: Preference<Set<String>> = preferenceStore.getStringSet(
         Preference.appStateKey("sync_server_known_field_kinds"),
         emptySet(),
@@ -94,6 +98,10 @@ class SyncPreferences(
     )
     private val syncedItemEntries: Preference<Set<String>> = preferenceStore.getStringSet(
         Preference.appStateKey("sync_source_category_items"),
+        emptySet(),
+    )
+    private val syncedMangaPartEntries: Preference<Set<String>> = preferenceStore.getStringSet(
+        Preference.appStateKey("sync_manga_parts_synced"),
         emptySet(),
     )
     private val syncedSettingEntries: Preference<Set<String>> = preferenceStore.getStringSet(
@@ -247,6 +255,11 @@ class SyncPreferences(
     fun syncServers(): Flow<SyncServer> =
         combine(syncService.changes(), clientHost.changes(), clientAPIKey.changes(), ::SyncServer)
             .distinctUntilChanged()
+
+    /** Null until a sync on this build has recorded them. */
+    internal fun syncedMangaParts(): Set<String>? = if (syncedMangaPartEntries.isSet()) syncedMangaPartEntries.get() else null
+
+    internal fun setSyncedMangaParts(parts: Set<String>) = syncedMangaPartEntries.set(parts)
 
     fun syncsItems(): Boolean = mergesOnServer() && serverSupportsItems.get()
 

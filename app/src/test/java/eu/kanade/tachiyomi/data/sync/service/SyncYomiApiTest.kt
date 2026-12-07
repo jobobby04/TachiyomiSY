@@ -182,7 +182,9 @@ class SyncYomiApiTest {
         )
         val api = api(server)
 
-        assertEquals(setOf("manga", "chapter"), api.capabilities().knownFieldKinds)
+        val first = api.capabilities()
+        assertEquals(setOf("manga", "chapter"), first.knownFieldKinds)
+        assertEquals(setOf("items", "known-fields"), first.features)
         assertEquals(emptySet<String>(), api.capabilities().knownFieldKinds)
         assertEquals(emptySet<String>(), api.capabilities().knownFieldKinds)
     }
@@ -206,7 +208,7 @@ class SyncYomiApiTest {
     fun `the features of the capabilities are read`() = runTest {
         val server = FakeSyncServer(reply(200, """{"version":2,"features":["parts","items"],"other":{"x":1}}"""))
 
-        assertEquals(ServerCapabilities(v2 = true, items = true), api(server).capabilities())
+        assertEquals(ServerCapabilities(v2 = true, items = true, features = setOf("parts", "items")), api(server).capabilities())
     }
 
     @Test
@@ -220,7 +222,7 @@ class SyncYomiApiTest {
         )
         val api = api(server)
 
-        repeat(5) { assertEquals(ServerCapabilities(v2 = true, items = false), api.capabilities()) }
+        repeat(5) { assertEquals(true to false, api.capabilities().let { it.v2 to it.items }) }
     }
 
     @Test

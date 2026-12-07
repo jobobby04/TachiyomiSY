@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test
 class MangaFieldsConvergenceTest {
 
     private class FakeMangaServer(val knownFieldKinds: Set<String> = setOf("manga", "chapter", "history")) {
+        val features = if (knownFieldKinds.isEmpty()) setOf("items") else setOf("items", FEATURE_ONLY_LISTED_CATEGORIES_CLEAR)
+
         var stored: BackupManga? = null
 
         fun merge(upload: BackupManga, knownFields: String?): BackupManga {
@@ -30,20 +32,32 @@ class MangaFieldsConvergenceTest {
         }
     }
 
-    private class Device(private val server: FakeMangaServer, private val options: SyncSettings = SyncSettings()) {
+    private class Device(private val server: FakeMangaServer, var options: SyncSettings = SyncSettings()) {
         var manga = BackupManga(source = 1, url = "/m", title = "Title", version = 1)
+        private var partsSynced: Set<String>? = null
+
+        private fun raiseVersionOfPartsTurnedOn() {
+            val turnedOn = mangaPartsTurnedOn(previous = partsSynced, now = options.mangaPartsSynced())
+            val holdsPart = (turnedOn.categories && manga.categories.isNotEmpty()) ||
+                (turnedOn.tracking && manga.tracking.isNotEmpty()) ||
+                (turnedOn.customInfo && manga.customTitle != null)
+            if (holdsPart) manga = copyOf(manga).apply { version += 1 }
+            partsSynced = options.mangaPartsSynced()
+        }
 
         fun edit(change: BackupManga.() -> Unit) {
             manga = copyOf(manga).apply(change).apply { version += 1 }
         }
 
         fun sync() {
+            raiseVersionOfPartsTurnedOn()
+            val plan = mangaUploadPlan(options, server.knownFieldKinds)
             val upload = copyOf(manga).apply {
-                if (!options.categories) categories = emptyList()
-                if (!options.tracking) tracking = emptyList()
-                if (!options.customInfo) customTitle = null
+                if (!plan.backupOptions.categories) categories = emptyList()
+                if (!plan.backupOptions.tracking) tracking = emptyList()
+                if (!plan.backupOptions.customInfo) customTitle = null
             }
-            val answer = server.merge(upload, knownFieldsHeader(options, server.knownFieldKinds))
+            val answer = server.merge(upload, plan.knownFields)
             if (answer.version <= manga.version) return
 
             val local = manga
@@ -51,6 +65,7 @@ class MangaFieldsConvergenceTest {
                 val replacesCategories = answerListsEveryMangaCategory(
                     protocolV2 = true,
                     syncsCategories = options.categories,
+                    serverFeatures = server.features,
                     serverKnownFieldKinds = server.knownFieldKinds,
                 )
                 if (!replacesCategories && (categories.isEmpty() || !options.categories)) categories = local.categories
@@ -114,6 +129,40 @@ class MangaFieldsConvergenceTest {
 
         assertEquals("Mine", server.stored?.customTitle)
         assertEquals("Mine", b.manga.customTitle)
+    }
+
+    @Test
+    fun `categories made while their sync was off reach the server once it is turned on`() {
+        val a = Device(server, SyncSettings(categories = false))
+        val b = Device(server)
+        a.edit { categories = listOf(1, 2) }
+        a.sync()
+        b.sync()
+        assertEquals(emptyList<Long>(), server.stored?.categories)
+
+        a.options = SyncSettings()
+        a.sync()
+        b.sync()
+
+        assertEquals(listOf(1L, 2L), a.manga.categories)
+        assertEquals(listOf(1L, 2L), server.stored?.categories)
+        assertEquals(listOf(1L, 2L), b.manga.categories)
+    }
+
+    @Test
+    fun `tracking and a custom title made while their sync was off reach the server once it is turned on`() {
+        val a = Device(server, SyncSettings(tracking = false, customInfo = false))
+        a.edit {
+            tracking = tracked
+            customTitle = "Mine"
+        }
+        a.sync()
+
+        a.options = SyncSettings()
+        a.sync()
+
+        assertEquals(tracked, server.stored?.tracking)
+        assertEquals("Mine", server.stored?.customTitle)
     }
 
     @Test

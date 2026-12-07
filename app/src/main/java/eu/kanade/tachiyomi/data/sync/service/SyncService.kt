@@ -53,7 +53,7 @@ abstract class SyncService(
     /**
      * @param full true when [syncData] carries the complete library rather than a delta.
      */
-    abstract suspend fun doSync(syncData: SyncData, full: Boolean, itemsMode: Boolean): SyncResult
+    abstract suspend fun doSync(syncData: SyncData, full: Boolean, itemsMode: Boolean, knownFields: String?): SyncResult
 
     /**
      * Whether the next upload has to carry the complete library. Services without delta support always do.

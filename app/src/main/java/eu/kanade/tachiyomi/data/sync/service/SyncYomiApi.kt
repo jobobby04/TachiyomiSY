@@ -56,7 +56,12 @@ private val CAPABILITIES_CALL_TIMEOUT = 60.seconds
 private val EVENT_CALL_TIMEOUT = 10.seconds
 private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
-internal data class ServerCapabilities(val v2: Boolean, val items: Boolean, val knownFieldKinds: Set<String> = emptySet())
+internal data class ServerCapabilities(
+    val v2: Boolean,
+    val items: Boolean,
+    val knownFieldKinds: Set<String> = emptySet(),
+    val features: Set<String> = emptySet(),
+)
 
 @Serializable
 private data class CapabilitiesBody(val features: List<String> = emptyList(), val knownFields: KnownFieldsBody? = null)
@@ -81,6 +86,7 @@ private fun capabilitiesOf(body: String?): ServerCapabilities {
         v2 = true,
         items = FEATURE_ITEMS in listed.features,
         knownFieldKinds = listed.knownFields?.kinds.orEmpty().toSet().takeIf { FEATURE_KNOWN_FIELDS in listed.features }.orEmpty(),
+        features = listed.features.toSet(),
     )
 }
 

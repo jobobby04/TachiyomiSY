@@ -33,21 +33,35 @@ class SyncKnownFieldsTest {
     }
 
     @Test
-    fun `no header is sent while every option is on`() {
-        assertNull(knownFieldsHeader(SyncSettings(), manga))
+    fun `with every option on the header lists every field the upload writes`() {
+        assertEquals(
+            "manga=1,2,3,4,5,6,7,8,9,13,14,16,17,18,100,101,103,104,105,106,108,109,110,111,112,113," +
+                "600,602,603,604,800,801,802,804,805",
+            knownFieldsHeader(SyncSettings(), manga),
+        )
+    }
+
+    @Test
+    fun `fields the upload never writes are not listed whatever the options`() {
+        assertEquals(listOf("favoriteModifiedAt", "flatMetadata"), mangaFieldsNeverUploaded())
+        assertEquals(emptyList<String>(), mangaFieldsNeverUploaded() - mangaFieldNumbers().keys)
+
+        val listed = numbers(knownFieldsHeader(SyncSettings(), manga))
+
+        assertEquals(emptyList<Int>(), listed.filter { it == 107 || it == 601 })
     }
 
     @Test
     fun `no header is sent to a server that does not keep manga fields`() {
-        assertNull(knownFieldsHeader(SyncSettings(categories = false), emptySet()))
+        assertNull(knownFieldsHeader(SyncSettings(), emptySet()))
         assertNull(knownFieldsHeader(SyncSettings(categories = false), setOf("chapter", "history")))
     }
 
     @Test
     fun `categories turned off leave field 17 out of the header`() {
         assertEquals(
-            "manga=1,2,3,4,5,6,7,8,9,13,14,16,18,100,101,103,104,105,106,107,108,109,110,111,112,113," +
-                "600,601,602,603,604,800,801,802,804,805",
+            "manga=1,2,3,4,5,6,7,8,9,13,14,16,18,100,101,103,104,105,106,108,109,110,111,112,113," +
+                "600,602,603,604,800,801,802,804,805",
             knownFieldsHeader(SyncSettings(categories = false), manga),
         )
     }
@@ -55,16 +69,51 @@ class SyncKnownFieldsTest {
     @Test
     fun `tracking and custom info turned off leave their fields out`() {
         assertEquals(
-            "manga=1,2,3,4,5,6,7,8,9,13,14,16,17,100,101,103,104,105,106,107,108,109,110,111,112,113,600,601,604",
+            "manga=1,2,3,4,5,6,7,8,9,13,14,16,17,100,101,103,104,105,106,108,109,110,111,112,113,600,604",
             knownFieldsHeader(SyncSettings(tracking = false, customInfo = false), manga),
         )
+    }
+
+    @Test
+    fun `the upload and its header are planned from the same options`() {
+        val options = SyncSettings(categories = false, tracking = false, customInfo = false, chapters = false, history = false)
+
+        val plan = mangaUploadPlan(options, manga)
+
+        assertEquals(
+            listOf(false, false, false, false, false),
+            plan.backupOptions.run { listOf(categories, tracking, customInfo, chapters, history) },
+        )
+        assertEquals(knownFieldsHeader(options, manga), plan.knownFields)
+        assertEquals(emptyList<Int>(), numbers(plan.knownFields).filter { it in listOf(16, 17, 18, 104, 800) })
+    }
+
+    @Test
+    fun `a plan with every option on uploads every part and lists it`() {
+        val plan = mangaUploadPlan(SyncSettings(), manga)
+
+        assertTrue(plan.backupOptions.run { categories && tracking && customInfo && chapters && history && libraryEntries })
+        assertTrue(numbers(plan.knownFields).containsAll(listOf(16, 17, 18, 104, 800)))
+    }
+
+    @Test
+    fun `a part turned on since the last sync is found, and nothing on the first sync of this build`() {
+        val on = SyncSettings().mangaPartsSynced()
+        val categoriesOff = SyncSettings(categories = false).mangaPartsSynced()
+
+        assertTrue(mangaPartsTurnedOn(previous = categoriesOff, now = on).categories)
+        assertEquals(false, mangaPartsTurnedOn(previous = categoriesOff, now = on).tracking)
+        assertEquals(false, mangaPartsTurnedOn(previous = on, now = categoriesOff).any)
+        assertEquals(false, mangaPartsTurnedOn(previous = on, now = on).any)
+        assertEquals(false, mangaPartsTurnedOn(previous = null, now = on).any)
+        assertTrue(mangaPartsTurnedOn(previous = emptySet(), now = on).run { categories && tracking && customInfo })
     }
 
     @Test
     fun `chapters and history turned off leave fields 16 and 104 out`() {
         val listed = numbers(knownFieldsHeader(SyncSettings(chapters = false, history = false), manga))
 
-        assertEquals(mangaFieldNumbers().values.toSet() - setOf(16, 104), listed.toSet())
+        assertEquals(mangaFieldNumbers().values.toSet() - setOf(16, 104, 107, 601), listed.toSet())
     }
 
     @Test
@@ -82,7 +131,7 @@ class SyncKnownFieldsTest {
                                 history = history,
                                 customInfo = customInfo,
                             )
-                            val header = knownFieldsHeader(options, manga) ?: return@forEach
+                            val header = knownFieldsHeader(options, manga)!!
                             assertTrue(numbers(header).containsAll(listOf(1, 2, 106, 109)), header)
                             assertEquals(numbers(header).sorted(), numbers(header), header)
                         }

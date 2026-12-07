@@ -17,8 +17,16 @@ internal enum class ApplyOutcome(val isSettled: Boolean) {
  * and a server that cannot keep the fields an upload leaves out, also have none for a manga last uploaded by a device
  * that does not sync categories.
  */
-internal fun answerListsEveryMangaCategory(protocolV2: Boolean, syncsCategories: Boolean, serverKnownFieldKinds: Set<String>): Boolean =
-    protocolV2 && syncsCategories && KNOWN_FIELDS_KIND_MANGA in serverKnownFieldKinds
+internal fun answerListsEveryMangaCategory(
+    protocolV2: Boolean,
+    syncsCategories: Boolean,
+    serverFeatures: Set<String>,
+    serverKnownFieldKinds: Set<String>,
+): Boolean =
+    protocolV2 &&
+        syncsCategories &&
+        FEATURE_ONLY_LISTED_CATEGORIES_CLEAR in serverFeatures &&
+        KNOWN_FIELDS_KIND_MANGA in serverKnownFieldKinds
 
 internal fun SyncPreferences.recordUnappliedMergeAnswer(cursor: Long) {
     fullSyncRequested.set(true)
