@@ -22,7 +22,8 @@ class NineHentaiSearchMetadata : RaisedSearchMetadata() {
     var title by titleDelegate(TITLE_TYPE_MAIN)
     var altTitle by titleDelegate(TITLE_TYPE_ALT)
 
-    var imageBaseUrl: String? = null
+    /** The API's per-gallery image prefix, ends with a slash. */
+    var imageServer: String? = null
 
     /** Approximate, the site only shows how long ago the gallery was uploaded. */
     var uploadDate: Long? = null
@@ -35,9 +36,9 @@ class NineHentaiSearchMetadata : RaisedSearchMetadata() {
 
     var downloads: Int? = null
 
-    val thumbnailUrl get() = imageBaseUrl?.let { base -> nhId?.let { "$base/$it/cover.jpg" } }
+    val thumbnailUrl get() = imageServer?.let { "${it}1.jpg" }
 
-    fun getPreviewUrl(page: Int) = imageBaseUrl?.let { base -> nhId?.let { "$base/$it/preview/${page}t.jpg" } }
+    fun getPreviewUrl(page: Int) = imageServer?.let { "${it}preview/${page}t.jpg" }
 
     override fun createMangaInfo(manga: SManga): SManga {
         val artist = tags.ofNamespace(NAMESPACE_ARTIST).joinToString { it.name }.ifEmpty { null }

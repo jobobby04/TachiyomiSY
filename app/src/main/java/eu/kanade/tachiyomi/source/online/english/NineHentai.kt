@@ -34,7 +34,6 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
 import okhttp3.CacheControl
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
@@ -79,6 +78,7 @@ class NineHentai(
         @SerialName("total_favorite") val totalFavorite: Int? = null,
         @SerialName("total_view") val totalView: Int? = null,
         @SerialName("total_download") val totalDownload: Int? = null,
+        @SerialName("image_server") val imageServer: String? = null,
     )
 
     // Support direct URL importing
@@ -135,7 +135,7 @@ class NineHentai(
         with(metadata) {
             nhId = getGalleryId(input.document.location()) ?: input.book?.id
 
-            imageBaseUrl = "https://i.${baseUrl.toHttpUrl().host}/images"
+            imageServer = input.book?.imageServer
 
             title = info.selectFirst("h1")!!.text()
             altTitle = info.selectFirst("h2")?.text()?.ifBlank { null } ?: input.book?.altTitle
