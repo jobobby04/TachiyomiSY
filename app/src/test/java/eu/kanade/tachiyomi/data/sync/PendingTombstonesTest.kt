@@ -46,7 +46,62 @@ class PendingTombstonesTest {
 
         pendingTombstones(preferences).dropAll()
 
-        assertEquals(emptySet<String>(), preferences.pendingDeletedSourceCategoryUids.get())
+        assertEquals(emptySet<String>(), preferences.pendingSourceCategoryUids())
+    }
+
+    @Test
+    fun `dropping all resets the synced items of the source categories`() = runTest {
+        val preferences = syncPreferences()
+        preferences.setSyncedItems(mapOf(SOURCE_CATEGORY_ORDER_ID to SyncedItem(3, 100, byteArrayOf(1))))
+
+        pendingTombstones(preferences).dropAll()
+
+        assertEquals(emptyMap<ItemId, SyncedItem>(), preferences.syncedItems())
+    }
+
+    @Test
+    fun `a changed sync server resets the synced items of the source categories`() = runTest {
+        val preferences = syncPreferences()
+        preferences.setSyncedItems(mapOf(SOURCE_CATEGORY_ORDER_ID to SyncedItem(3, 100, byteArrayOf(1))))
+        val servers = flowOf(SERVER, SERVER.copy(host = "https://other.example"))
+
+        pendingTombstones(preferences).dropWhenServerChanges(this, servers)
+        advanceUntilIdle()
+
+        assertEquals(emptyMap<ItemId, SyncedItem>(), preferences.syncedItems())
+    }
+
+    @Test
+    fun `a changed sync server asks for a full sync so the reset records are rebuilt at once`() = runTest {
+        val preferences = syncPreferences()
+        val servers = flowOf(SERVER, SERVER.copy(host = "https://other.example"))
+
+        pendingTombstones(preferences).dropWhenServerChanges(this, servers)
+        advanceUntilIdle()
+
+        assertEquals(true, preferences.fullSyncRequested.get())
+    }
+
+    @Test
+    fun `the server the app starts with does not ask for a full sync`() = runTest {
+        val preferences = syncPreferences()
+
+        pendingTombstones(preferences).dropWhenServerChanges(this, flowOf(SERVER))
+        advanceUntilIdle()
+
+        assertEquals(false, preferences.fullSyncRequested.get())
+    }
+
+    @Test
+    fun `the server the app starts with keeps its synced items`() = runTest {
+        val preferences = syncPreferences()
+        val items = mapOf(SOURCE_CATEGORY_ORDER_ID to SyncedItem(3, 100, byteArrayOf(1)))
+        preferences.setSyncedItems(items)
+
+        pendingTombstones(preferences).dropWhenServerChanges(this, flowOf(SERVER))
+        advanceUntilIdle()
+
+        assertEquals(items, preferences.syncedItems())
     }
 
     @Test
