@@ -78,7 +78,11 @@ class RestoreRepositoryImpl(
             else -> updateManga(mergeManga(entry.manga, dbManga, /* SY --> */ isSync /* SY <-- */), /* SY --> */ syncingFlag /* SY <-- */)
         }
 
-        if ((entry.categoryIds.isNotEmpty() /* SY --> */ || entry.replacesCategories) && !keepsLocalManga /* SY <-- */) {
+        // SY -->
+        // At the same version the server may hold a copy uploaded before this device synced its categories
+        val clearsCategories = entry.replacesCategories && (dbManga == null || dbManga.version < entry.manga.version)
+        // SY <--
+        if ((entry.categoryIds.isNotEmpty() /* SY --> */ || clearsCategories) && !keepsLocalManga /* SY <-- */) {
             mangaRepository.setMangaCategories(manga.id, entry.categoryIds)
         }
         restoreChapters(manga, entry.chapters, /* SY --> */ syncingFlag /* SY <-- */)

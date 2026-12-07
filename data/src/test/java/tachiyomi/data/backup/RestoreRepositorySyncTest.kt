@@ -205,6 +205,26 @@ class RestoreRepositorySyncTest {
     }
 
     @Test
+    fun `a sync restore at the local version keeps the categories when the server copy has none`() = runTest {
+        val (first, _) = categories("A", "B")
+        restoreInto(isSync = false, version = SERVER_VERSION - 1, first)
+        localManga().version shouldBe SERVER_VERSION
+
+        restoreInto(isSync = true, version = SERVER_VERSION, replacesCategories = true)
+
+        localCategories() shouldBe listOf(first)
+    }
+
+    @Test
+    fun `a sync restore adds a manga the device does not have without categories`() = runTest {
+        categories("A", "B")
+
+        restoreInto(isSync = true, version = SERVER_VERSION, replacesCategories = true)
+
+        localCategories().shouldBeEmpty()
+    }
+
+    @Test
     fun `a sync restore that says nothing about categories leaves them alone`() = runTest {
         val (first, _) = categories("A", "B")
         restoreInto(isSync = false, version = 3, first)
