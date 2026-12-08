@@ -149,4 +149,12 @@ class Pururin(
     override suspend fun mapUrlToMangaUrl(uri: Uri): String {
         return "${PururinSearchMetadata.BASE_URL}/gallery/${uri.pathSegments.getOrNull(1)}/${uri.lastPathSegment}"
     }
+
+    companion object {
+        val PURURIN_SOURCE_IDS = listOf(
+            4326152278746463981L, // all
+            2221515250486218861L, // en
+            995946880114959182L, // ja
+        )
+    }
 }

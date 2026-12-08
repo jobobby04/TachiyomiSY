@@ -93,7 +93,9 @@ class Suwayomi(
         saveCredentials("user", "pass")
     }
 
-    override fun getAcceptedSources(): List<String> = listOf("eu.kanade.tachiyomi.extension.all.tachidesk.Tachidesk")
+    // SY -->
+    override fun getAcceptedSources(): List<Long> = listOf(3100117499901280806L)
+    // SY <--
 
     override suspend fun match(manga: DomainManga): TrackSearch? {
         return try {

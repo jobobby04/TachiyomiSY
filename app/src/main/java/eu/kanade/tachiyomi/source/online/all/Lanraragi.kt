@@ -238,6 +238,11 @@ class Lanraragi(
     }
 
     companion object {
+        val LANRARAGI_SOURCE_IDS = listOf(
+            4482480338677079857L, // LANraragi (1)
+            6188058704030343819L, // LANraragi (2)
+        )
+
         private val jsonParser = Json {
             ignoreUnknownKeys = true
         }

@@ -100,7 +100,13 @@ class Kavita(
         saveCredentials("user", "pass")
     }
 
-    override fun getAcceptedSources() = listOf("eu.kanade.tachiyomi.extension.all.kavita.Kavita")
+    // SY -->
+    override fun getAcceptedSources() = listOf(
+        7266875667263635239L, // Kavita (1)
+        3764816291200082561L, // Kavita (2)
+        778637366235559582L, // Kavita (3)
+    )
+    // SY <--
 
     override suspend fun match(manga: Manga): TrackSearch? =
         try {

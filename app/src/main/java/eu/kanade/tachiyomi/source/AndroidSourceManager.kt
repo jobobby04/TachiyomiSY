@@ -130,18 +130,9 @@ class AndroidSourceManager(
 
     private fun Source.toInternalSource(): Source? {
         // SY -->
-        val sourceQName = this::class.qualifiedName
-        val delegate = DELEGATED_SOURCES.firstOrNull { delegated ->
-            id in delegated.sourceIds ||
-                (
-                    sourceQName != null && (
-                        sourceQName == delegated.originalSourceQualifiedClassName ||
-                            (delegated.factory && sourceQName.startsWith(delegated.originalSourceQualifiedClassName))
-                        )
-                    )
-        }
+        val delegate = DELEGATED_SOURCES.firstOrNull { id in it.sourceIds }
         val newSource = if (this is HttpSource && delegate != null) {
-            xLogD("Delegating source: %s -> %s!", sourceQName, delegate.newSourceClass.qualifiedName)
+            xLogD("Delegating source: %s (%s) -> %s!", name, id, delegate.newSourceClass.qualifiedName)
             val enhancedSource = EnhancedHttpSource(
                 this,
                 createDelegatedSource(delegate.newSourceClass, this),
@@ -151,9 +142,7 @@ class AndroidSourceManager(
             currentDelegatedSources[enhancedSource.originalSource.id] = DelegatedSource(
                 enhancedSource.originalSource.name,
                 enhancedSource.originalSource.id,
-                enhancedSource.originalSource::class.qualifiedName ?: delegate.originalSourceQualifiedClassName,
                 (enhancedSource.enhancedSource as DelegatedHttpSource)::class,
-                delegate.factory,
             )
             enhancedSource
         } else {
@@ -254,56 +243,45 @@ class AndroidSourceManager(
 
     // SY -->
     companion object {
-        private const val fillInSourceId = Long.MAX_VALUE
         val DELEGATED_SOURCES = listOf(
             DelegatedSource(
                 "Pururin",
-                fillInSourceId,
-                "eu.kanade.tachiyomi.extension.all.pururin.Pururin",
+                Pururin.PURURIN_SOURCE_IDS,
                 Pururin::class,
             ),
             DelegatedSource(
                 "MangaDex",
-                fillInSourceId,
-                "eu.kanade.tachiyomi.extension.all.mangadex.MangaDex",
+                MangaDex.MANGADEX_SOURCE_IDS,
                 MangaDex::class,
-                true,
             ),
             DelegatedSource(
                 "8Muses",
                 EIGHTMUSES_SOURCE_ID,
-                "eu.kanade.tachiyomi.extension.en.eightmuses.EightMuses",
                 EightMuses::class,
             ),
             DelegatedSource(
                 "NHentai",
-                fillInSourceId,
-                "eu.kanade.tachiyomi.extension.all.nhentai.NHentai",
+                NHentai.NHENTAI_SOURCE_IDS,
                 NHentai::class,
             ),
             DelegatedSource(
                 "Hitomi",
                 Hitomi.HITOMI_SOURCE_IDS,
-                "eu.kanade.tachiyomi.extension.all.hitomi.Hitomi",
                 Hitomi::class,
-                true,
             ),
             DelegatedSource(
                 "LANraragi",
-                fillInSourceId,
-                "eu.kanade.tachiyomi.extension.all.lanraragi.LANraragi",
+                Lanraragi.LANRARAGI_SOURCE_IDS,
                 Lanraragi::class,
             ),
             DelegatedSource(
                 "HentaiNexus",
                 HENTAINEXUS_SOURCE_ID,
-                "eu.kanade.tachiyomi.extension.en.hentainexus.HentaiNexus",
                 HentaiNexus::class,
             ),
             DelegatedSource(
                 "NineHentai",
                 NINEHENTAI_SOURCE_ID,
-                "eu.kanade.tachiyomi.extension.en.ninehentai.NineHentai",
                 NineHentai::class,
             ),
         )
@@ -314,22 +292,16 @@ class AndroidSourceManager(
         data class DelegatedSource(
             val sourceName: String,
             val sourceIds: List<Long>,
-            val originalSourceQualifiedClassName: String,
             val newSourceClass: KClass<out DelegatedHttpSource>,
-            val factory: Boolean = false,
         ) {
             constructor(
                 sourceName: String,
                 sourceId: Long,
-                originalSourceQualifiedClassName: String,
                 newSourceClass: KClass<out DelegatedHttpSource>,
-                factory: Boolean = false,
             ) : this(
                 sourceName,
                 listOf(sourceId),
-                originalSourceQualifiedClassName,
                 newSourceClass,
-                factory,
             )
         }
     }
