@@ -254,6 +254,13 @@ class NHentai(
     companion object {
         const val otherId = 7309872737163460316L
 
+        val NHENTAI_SOURCE_IDS = listOf(
+            7309872737163460316L, // all
+            3122156392225024195L, // en
+            4726175775739752699L, // ja
+            2203215402871965477L, // zh
+        )
+
         private val jsonParser = Json {
             ignoreUnknownKeys = true
         }
