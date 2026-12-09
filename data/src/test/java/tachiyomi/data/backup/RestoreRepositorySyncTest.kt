@@ -163,6 +163,130 @@ class RestoreRepositorySyncTest {
         lastReadAt() shouldBe readAt
     }
 
+    @Test
+    fun `a sync restore removes a manga from every category when the server copy has none`() = runTest {
+        val (first, _) = categories("A", "B")
+        restoreInto(isSync = false, version = 3, first)
+
+        restoreInto(isSync = true, version = SERVER_VERSION, replacesCategories = true)
+
+        localCategories().shouldBeEmpty()
+        localManga().version shouldBe SERVER_VERSION
+    }
+
+    @Test
+    fun `a sync restore moves a manga to the category of the server copy`() = runTest {
+        val (first, second) = categories("A", "B")
+        restoreInto(isSync = false, version = 3, first)
+
+        restoreInto(isSync = true, version = SERVER_VERSION, second, replacesCategories = true)
+
+        localCategories() shouldBe listOf(second)
+    }
+
+    @Test
+    fun `a sync restore adds the second category of the server copy`() = runTest {
+        val (first, second) = categories("A", "B")
+        restoreInto(isSync = false, version = 3, first)
+
+        restoreInto(isSync = true, version = SERVER_VERSION, first, second, replacesCategories = true)
+
+        localCategories() shouldBe listOf(first, second)
+    }
+
+    @Test
+    fun `a sync restore that changes the categories does not raise the version of the manga`() = runTest {
+        val (first, second) = categories("A", "B")
+        restoreInto(isSync = false, version = 3, first, second)
+
+        restoreInto(isSync = true, version = SERVER_VERSION, replacesCategories = true)
+
+        localManga().version shouldBe SERVER_VERSION
+    }
+
+    @Test
+    fun `a sync restore at the local version keeps the categories when the server copy has none`() = runTest {
+        val (first, _) = categories("A", "B")
+        restoreInto(isSync = false, version = SERVER_VERSION - 1, first)
+        localManga().version shouldBe SERVER_VERSION
+
+        restoreInto(isSync = true, version = SERVER_VERSION, replacesCategories = true)
+
+        localCategories() shouldBe listOf(first)
+    }
+
+    @Test
+    fun `a sync restore adds a manga the device does not have without categories`() = runTest {
+        categories("A", "B")
+
+        restoreInto(isSync = true, version = SERVER_VERSION, replacesCategories = true)
+
+        localCategories().shouldBeEmpty()
+    }
+
+    @Test
+    fun `a sync restore that says nothing about categories leaves them alone`() = runTest {
+        val (first, _) = categories("A", "B")
+        restoreInto(isSync = false, version = 3, first)
+
+        restoreInto(isSync = true, version = SERVER_VERSION)
+
+        localCategories() shouldBe listOf(first)
+    }
+
+    @Test
+    fun `a sync restore keeps the categories of a manga changed locally after the upload`() = runTest {
+        val (first, _) = categories("A", "B")
+        restoreInto(isSync = false, version = SERVER_VERSION + 1, first)
+
+        restoreInto(isSync = true, version = SERVER_VERSION, replacesCategories = true)
+
+        localCategories() shouldBe listOf(first)
+    }
+
+    @Test
+    fun `a file restore without categories leaves the categories of a manga alone`() = runTest {
+        val (first, _) = categories("A", "B")
+        restoreInto(isSync = false, version = 3, first)
+
+        restoreInto(isSync = false, version = SERVER_VERSION)
+
+        localCategories() shouldBe listOf(first)
+    }
+
+    @Test
+    fun `a file restore replaces the categories of a manga with the backed up ones`() = runTest {
+        val (first, second) = categories("A", "B")
+        restoreInto(isSync = false, version = 3, first)
+
+        restoreInto(isSync = false, version = SERVER_VERSION, second)
+
+        localCategories() shouldBe listOf(second)
+    }
+
+    private suspend fun categories(vararg names: String): List<Long> {
+        names.forEach { db.database.categoryQueries.insert(name = it, flags = 0) }
+        return db.database.categoryQueries.getCategories().awaitAsList().filter { it.name in names }.map { it.id }
+    }
+
+    private suspend fun localCategories(): List<Long> =
+        db.database.categoryQueries.getCategoriesByMangaId(localManga().id).awaitAsList().map { it.id }
+
+    private suspend fun restoreInto(isSync: Boolean, version: Long, vararg categoryIds: Long, replacesCategories: Boolean = false) {
+        val entry = RestoredManga(
+            manga = manga(inLibrary = true, version = version),
+            chapters = emptyList(),
+            categoryIds = categoryIds.toList(),
+            history = emptyList(),
+            tracks = emptyList(),
+            excludedScanlators = emptyList(),
+            replacesCategories = replacesCategories,
+        )
+        restoreRepository.restoreManga(listOf(entry), isSync) { MangaUpdate(it.id) {} }
+        mangaRepository.resetIsSyncing()
+        chapterRepository.resetIsSyncing()
+    }
+
     private fun entry(manga: Manga, chapter: Chapter, readAt: Instant) = RestoredManga(
         manga = manga,
         chapters = listOf(chapter),
@@ -212,5 +336,6 @@ class RestoreRepositorySyncTest {
     private companion object {
         const val SOURCE = 1L
         const val URL = "/m"
+        const val SERVER_VERSION = 10L
     }
 }

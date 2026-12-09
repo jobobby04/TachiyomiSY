@@ -348,6 +348,14 @@ class MangaRepositoryImpl(
         database.mangaQueries.resetIsSyncing()
     }
 
+    override suspend fun raiseVersions(categorized: Boolean, tracked: Boolean, customized: Boolean) {
+        database.transaction {
+            if (categorized) database.mangaQueries.raiseVersionOfCategorized()
+            if (tracked) database.mangaQueries.raiseVersionOfTracked()
+            if (customized) database.mangaQueries.raiseVersionOfCustomized()
+        }
+    }
+
     override suspend fun updateUserInfo(
         mangaId: Long,
         title: String?,

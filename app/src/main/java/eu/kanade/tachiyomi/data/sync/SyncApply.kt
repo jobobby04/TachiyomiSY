@@ -12,6 +12,22 @@ internal enum class ApplyOutcome(val isSettled: Boolean) {
     NOT_WRITTEN(false),
 }
 
+/**
+ * A server that merges answers with every category of a manga, so none means it has none. A backup merged on the device,
+ * and a server that cannot keep the fields an upload leaves out, also have none for a manga last uploaded by a device
+ * that does not sync categories.
+ */
+internal fun answerListsEveryMangaCategory(
+    protocolV2: Boolean,
+    syncsCategories: Boolean,
+    serverFeatures: Set<String>,
+    serverKnownFieldKinds: Set<String>,
+): Boolean =
+    protocolV2 &&
+        syncsCategories &&
+        FEATURE_ONLY_LISTED_CATEGORIES_CLEAR in serverFeatures &&
+        KNOWN_FIELDS_KIND_MANGA in serverKnownFieldKinds
+
 internal fun SyncPreferences.recordUnappliedMergeAnswer(cursor: Long) {
     fullSyncRequested.set(true)
     syncCursor.set(cursor)

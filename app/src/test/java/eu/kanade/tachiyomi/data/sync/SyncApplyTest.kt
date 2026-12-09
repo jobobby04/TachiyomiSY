@@ -108,4 +108,37 @@ class SyncApplyTest {
 
         assertEquals(null, preferences.syncedSettings())
     }
+
+    @Test
+    fun `only an answer merged by the server with categories synced lists every category of a manga`() {
+        assertTrue(listsEveryCategory())
+        assertFalse(listsEveryCategory(syncsCategories = false))
+        assertFalse(listsEveryCategory(protocolV2 = false))
+    }
+
+    @Test
+    fun `an answer from a server without the feature, or that keeps no manga fields, does not list every category`() {
+        assertFalse(listsEveryCategory(features = emptySet()))
+        assertFalse(listsEveryCategory(features = setOf("items", "parts")))
+        assertFalse(listsEveryCategory(kinds = emptySet()))
+        assertFalse(listsEveryCategory(kinds = setOf("chapter")))
+    }
+
+    private fun listsEveryCategory(
+        protocolV2: Boolean = true,
+        syncsCategories: Boolean = true,
+        features: Set<String> = setOf("items", FEATURE_ONLY_LISTED_CATEGORIES_CLEAR),
+        kinds: Set<String> = setOf("manga"),
+    ) = answerListsEveryMangaCategory(protocolV2, syncsCategories, features, kinds)
+
+    @Test
+    fun `the parts of a manga last synced are unknown until recorded`() {
+        assertEquals(null, preferences.syncedMangaParts())
+
+        preferences.setSyncedMangaParts(emptySet())
+        assertEquals(emptySet<String>(), preferences.syncedMangaParts())
+
+        preferences.setSyncedMangaParts(setOf("categories"))
+        assertEquals(setOf("categories"), preferences.syncedMangaParts())
+    }
 }

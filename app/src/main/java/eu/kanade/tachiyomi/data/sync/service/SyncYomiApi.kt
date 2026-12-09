@@ -56,22 +56,38 @@ private val CAPABILITIES_CALL_TIMEOUT = 60.seconds
 private val EVENT_CALL_TIMEOUT = 10.seconds
 private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
-internal data class ServerCapabilities(val v2: Boolean, val items: Boolean)
+internal data class ServerCapabilities(
+    val v2: Boolean,
+    val items: Boolean,
+    val knownFieldKinds: Set<String> = emptySet(),
+    val features: Set<String> = emptySet(),
+)
 
 @Serializable
-private data class CapabilitiesBody(val features: List<String> = emptyList())
+private data class CapabilitiesBody(val features: List<String> = emptyList(), val knownFields: KnownFieldsBody? = null)
+
+@Serializable
+private data class KnownFieldsBody(val kinds: List<String> = emptyList())
 
 private const val FEATURE_ITEMS = "items"
+private const val FEATURE_KNOWN_FIELDS = "known-fields"
 
 private val capabilitiesJson = Json { ignoreUnknownKeys = true }
 
-private fun features(body: String?): List<String> {
-    if (body.isNullOrBlank()) return emptyList()
-    return try {
-        capabilitiesJson.decodeFromString(CapabilitiesBody.serializer(), body).features
+private fun capabilitiesOf(body: String?): ServerCapabilities {
+    val unknown = ServerCapabilities(v2 = true, items = false)
+    if (body.isNullOrBlank()) return unknown
+    val listed = try {
+        capabilitiesJson.decodeFromString(CapabilitiesBody.serializer(), body)
     } catch (_: IllegalArgumentException) {
-        emptyList()
+        return unknown
     }
+    return ServerCapabilities(
+        v2 = true,
+        items = FEATURE_ITEMS in listed.features,
+        knownFieldKinds = listed.knownFields?.kinds.orEmpty().toSet().takeIf { FEATURE_KNOWN_FIELDS in listed.features }.orEmpty(),
+        features = listed.features.toSet(),
+    )
 }
 
 internal class SyncYomiException(message: String?, val code: Int? = null) : Exception(message)
@@ -82,6 +98,7 @@ internal class MergeRequest(
     val full: Boolean,
     val deletedCategories: Set<String> = emptySet(),
     val deletedSourceCategories: Set<String> = emptySet(),
+    val knownFields: String? = null,
 )
 
 internal class MergeAnswer(
@@ -132,7 +149,7 @@ internal class SyncYomiApi(
             BODY_LIMIT_BYTES,
         )
         return when {
-            answer.code == HttpStatus.SC_OK -> ServerCapabilities(v2 = true, items = FEATURE_ITEMS in features(answer.text()))
+            answer.code == HttpStatus.SC_OK -> capabilitiesOf(answer.text())
             answer.code == HttpStatus.SC_NOT_FOUND -> ServerCapabilities(v2 = false, items = false)
             answer.isRedirect -> throw SyncYomiException(REDIRECT_MESSAGE, answer.code)
             else -> throw SyncYomiException("Failed to probe server capabilities: ${answer.code}", answer.code)
@@ -191,6 +208,8 @@ internal class SyncYomiApi(
         if (request.deletedSourceCategories.isNotEmpty()) {
             headers.add("X-Sync-Deleted-Source-Categories", request.deletedSourceCategories.joinToString(","))
         }
+
+        request.knownFields?.let { headers.add("X-Sync-Known-Fields", it) }
 
         val answer = http.send(
             POST(

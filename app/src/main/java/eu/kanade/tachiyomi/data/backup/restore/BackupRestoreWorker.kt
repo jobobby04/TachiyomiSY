@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.net.toUri
 import androidx.work.CoroutineWorker
+import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequest
@@ -56,7 +57,8 @@ class BackupRestoreWorker(private val context: Context, workerParams: WorkerPara
 
         return try {
             withContext(Dispatchers.IO) {
-                backupRestorerFactory.create(notifier = notifier, isSync = isSync).restore(uri, options)
+                backupRestorerFactory.create(notifier = notifier, isSync = isSync)
+                    .restore(uri, options, /* SY --> */ inputData.replacesMangaCategories() /* SY <-- */)
             }
             Result.success()
         } catch (e: Exception) {
@@ -114,8 +116,9 @@ class BackupRestoreWorker(private val context: Context, workerParams: WorkerPara
             uri: Uri,
             options: RestoreOptions,
             sync: Boolean = false,
+            replacesMangaCategories: Boolean = false,
         ): Boolean {
-            val request = enqueue(workManager, uri, options, sync)
+            val request = enqueue(workManager, uri, options, sync, replacesMangaCategories)
             val own = workManager.getWorkInfoByIdFlow(request.id)
                 .first { it == null || it.state.isFinished }
             if (own != null) {
@@ -131,12 +134,9 @@ class BackupRestoreWorker(private val context: Context, workerParams: WorkerPara
             uri: Uri,
             options: RestoreOptions,
             sync: Boolean,
+            replacesMangaCategories: Boolean = false,
         ): OneTimeWorkRequest {
-            val inputData = workDataOf(
-                LOCATION_URI_KEY to uri.toString(),
-                SYNC_KEY to sync,
-                OPTIONS_KEY to options.asBooleanArray(),
-            )
+            val inputData = restoreInputData(uri.toString(), options, sync, replacesMangaCategories)
             val request = OneTimeWorkRequestBuilder<BackupRestoreWorker>()
                 .addTag(TAG)
                 .setInputData(inputData)
@@ -156,4 +156,17 @@ private const val TAG = "BackupRestore"
 
 private const val LOCATION_URI_KEY = "location_uri" // String
 private const val SYNC_KEY = "sync" // Boolean
+private const val REPLACES_MANGA_CATEGORIES_KEY = "replaces_manga_categories" // Boolean
 private const val OPTIONS_KEY = "options" // BooleanArray
+
+// SY -->
+internal fun restoreInputData(uri: String, options: RestoreOptions, sync: Boolean, replacesMangaCategories: Boolean): Data =
+    workDataOf(
+        LOCATION_URI_KEY to uri,
+        SYNC_KEY to sync,
+        REPLACES_MANGA_CATEGORIES_KEY to replacesMangaCategories,
+        OPTIONS_KEY to options.asBooleanArray(),
+    )
+
+internal fun Data.replacesMangaCategories(): Boolean = getBoolean(REPLACES_MANGA_CATEGORIES_KEY, false)
+// SY <--

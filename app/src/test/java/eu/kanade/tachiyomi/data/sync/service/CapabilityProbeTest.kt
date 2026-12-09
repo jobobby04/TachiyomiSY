@@ -43,6 +43,54 @@ class CapabilityProbeTest {
         preferences.serverSupportsV2.set(v2)
         preferences.serverSupportsItems.set(items)
         preferences.v2ProbedAtMillis.set(probedAt.toEpochMilliseconds())
+        preferences.serverKnownFieldKinds.set(emptySet())
+        preferences.serverFeatures.set(emptySet())
+    }
+
+    @Test
+    fun `the features of the server are stored and a feature it lost is dropped at the next refresh`() = runTest {
+        answer = { ServerCapabilities(v2 = true, items = true, knownFieldKinds = setOf("manga"), features = setOf("items", "known-fields")) }
+        probe().supportsV2()
+        assertEquals(setOf("items", "known-fields"), preferences.serverFeatures.get())
+
+        preferences.v2ProbedAtMillis.set((now - 25.hours).toEpochMilliseconds())
+        answer = { ServerCapabilities(v2 = true, items = true, features = setOf("items")) }
+        probe().supportsV2()
+
+        assertEquals(setOf("items"), preferences.serverFeatures.get())
+        assertEquals(emptySet<String>(), preferences.serverKnownFieldKinds.get())
+    }
+
+    @Test
+    fun `the kinds the server keeps fields for are stored`() = runTest {
+        answer = { ServerCapabilities(v2 = true, items = true, knownFieldKinds = setOf("manga")) }
+
+        probe().supportsV2()
+
+        assertEquals(setOf("manga"), preferences.serverKnownFieldKinds.get())
+    }
+
+    @Test
+    fun `a probe stored before the kinds were kept is refreshed`() = runTest {
+        cache(probedAt = now - 1.hours)
+        preferences.serverKnownFieldKinds.delete()
+        answer = { ServerCapabilities(v2 = true, items = false, knownFieldKinds = setOf("manga")) }
+
+        probe().supportsV2()
+
+        assertEquals(1, calls)
+        assertEquals(setOf("manga"), preferences.serverKnownFieldKinds.get())
+    }
+
+    @Test
+    fun `a failed refresh of a probe without kinds sends no fields header`() = runTest {
+        cache(probedAt = now - 1.hours)
+        preferences.serverKnownFieldKinds.delete()
+        answer = { throw SyncYomiException("boom", 503) }
+
+        assertTrue(probe().supportsV2())
+
+        assertEquals(emptySet<String>(), preferences.serverKnownFieldKinds.get())
     }
 
     @Test

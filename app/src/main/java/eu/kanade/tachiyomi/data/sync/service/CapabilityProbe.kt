@@ -16,7 +16,8 @@ private val PROBE_MAX_AGE = 24.hours
 /**
  * Reads the server capabilities once per host and again after a day, so a server upgraded later is noticed.
  * A failed refresh on a host already probed keeps the cached values. A server that starts listing items asks for a
- * full sync, because a delta never returns the items other devices wrote before this device's cursor.
+ * full sync, because a delta never returns the items other devices wrote before this device's cursor. A feature the
+ * server lost is believed for up to a day, or longer while the refresh keeps failing.
  */
 internal class CapabilityProbe(
     private val syncPreferences: SyncPreferences,
@@ -27,7 +28,8 @@ internal class CapabilityProbe(
     suspend fun supportsV2(): Boolean {
         val host = syncPreferences.clientHost.get()
         val sameHost = syncPreferences.v2ProbedHost.get() == host
-        if (sameHost && !isStale()) return syncPreferences.serverSupportsV2.get()
+        val knowsFeatures = syncPreferences.serverKnownFieldKinds.isSet() && syncPreferences.serverFeatures.isSet()
+        if (sameHost && !isStale() && knowsFeatures) return syncPreferences.serverSupportsV2.get()
 
         val capabilities = try {
             fetch()
@@ -41,6 +43,8 @@ internal class CapabilityProbe(
         syncPreferences.v2ProbedHost.set(host)
         syncPreferences.serverSupportsV2.set(capabilities.v2)
         syncPreferences.serverSupportsItems.set(capabilities.items)
+        syncPreferences.serverKnownFieldKinds.set(capabilities.knownFieldKinds)
+        syncPreferences.serverFeatures.set(capabilities.features)
         syncPreferences.v2ProbedAtMillis.set(now().toEpochMilliseconds())
         logcat(LogPriority.INFO) { "SyncYomi server supports protocol v2: ${capabilities.v2}, items: ${capabilities.items}" }
         return capabilities.v2

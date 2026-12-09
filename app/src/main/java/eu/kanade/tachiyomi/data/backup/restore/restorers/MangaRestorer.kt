@@ -52,6 +52,9 @@ class MangaRestorer(
     suspend fun restore(
         backupMangas: List<BackupManga>,
         backupCategories: List<BackupCategory>,
+        // SY -->
+        replacesCategories: Boolean = false,
+        // SY <--
     ) {
         val dbCategoriesByName = getCategories.await().associateBy { it.name }
         val backupCategoriesByOrder = backupCategories.associateBy { it.order }
@@ -93,6 +96,7 @@ class MangaRestorer(
                     )
                 },
                 mergeSettings = resolveMergeSettings(backupManga),
+                replacesCategories = answerHasNoCategories(replacesCategories, backupManga),
                 // SY <--
             )
         }
@@ -140,3 +144,10 @@ class MangaRestorer(
     }
     // SY <--
 }
+
+// SY -->
+
+/** Categories the answer lists but this device could not match are not the same as none. */
+internal fun answerHasNoCategories(requested: Boolean, backupManga: BackupManga): Boolean =
+    requested && backupManga.categories.isEmpty()
+// SY <--

@@ -78,7 +78,13 @@ class RestoreRepositoryImpl(
             else -> updateManga(mergeManga(entry.manga, dbManga, /* SY --> */ isSync /* SY <-- */), /* SY --> */ syncingFlag /* SY <-- */)
         }
 
-        if (entry.categoryIds.isNotEmpty() /* SY --> */ && !keepsLocalManga /* SY <-- */) {
+        // SY -->
+        // At the same version the server may hold a copy uploaded before this device synced its categories. So an equal
+        // version with a later time keeps the local categories, and two devices can differ until one edits the manga.
+        // A device that loses the version race to one that does not sync categories can lose a fresh assignment.
+        val clearsCategories = entry.replacesCategories && (dbManga == null || dbManga.version < entry.manga.version)
+        // SY <--
+        if ((entry.categoryIds.isNotEmpty() /* SY --> */ || clearsCategories) && !keepsLocalManga /* SY <-- */) {
             mangaRepository.setMangaCategories(manga.id, entry.categoryIds)
         }
         restoreChapters(manga, entry.chapters, /* SY --> */ syncingFlag /* SY <-- */)

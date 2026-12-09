@@ -86,14 +86,14 @@ class SyncYomiSyncService(
         SYNC_CANCELLED,
     }
 
-    override suspend fun doSync(syncData: SyncData, full: Boolean, itemsMode: Boolean): SyncResult {
+    override suspend fun doSync(syncData: SyncData, full: Boolean, itemsMode: Boolean, knownFields: String?): SyncResult {
         reportSyncEvent(SyncEventStatus.SYNC_STARTED)
 
         var v2 = false
         try {
             v2 = supportsV2()
             return if (v2) {
-                doSyncV2(syncData, full, itemsMode)
+                doSyncV2(syncData, full, itemsMode, knownFields)
             } else {
                 doSyncV1(syncData)
             }
@@ -149,7 +149,7 @@ class SyncYomiSyncService(
      * Protocol v2: the server merges. We upload what changed since the last successful sync (or the whole
      * library when [full]) and restore whatever the server says we are missing. No local merge.
      */
-    private suspend fun doSyncV2(syncData: SyncData, full: Boolean, itemsMode: Boolean): SyncResult {
+    private suspend fun doSyncV2(syncData: SyncData, full: Boolean, itemsMode: Boolean, knownFields: String?): SyncResult {
         val backup = syncData.backup ?: return SyncResult(null, changed = false, protocolV2 = true)
 
         val submittedSourceCategories = if (itemsMode) {
@@ -168,6 +168,7 @@ class SyncYomiSyncService(
                     full = full,
                     deletedCategories = pendingCategories.categoryUids,
                     deletedSourceCategories = pendingCategories.sourceCategoryUids,
+                    knownFields = knownFields,
                 ),
             )
         } catch (e: SyncYomiException) {
