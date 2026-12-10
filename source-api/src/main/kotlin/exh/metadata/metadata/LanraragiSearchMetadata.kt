@@ -2,6 +2,7 @@ package exh.metadata.metadata
 
 import android.content.Context
 import android.net.Uri
+import androidx.core.net.toUri
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.copy
 import kotlinx.serialization.Serializable
@@ -27,6 +28,8 @@ class LanraragiSearchMetadata : RaisedSearchMetadata() {
     var summary: String? = null
 
     var pageCount: Int? = null
+
+    var archives: List<TankArchive>? = null
 
     var baseUrl: String? = null
 
@@ -91,11 +94,12 @@ class LanraragiSearchMetadata : RaisedSearchMetadata() {
         const val LANRARAGI_NAMESPACE_ARTIST = "artist"
 
         fun getApiUriBuilder(baseUrl: String, path: String): Uri.Builder {
-            return Uri.parse("$baseUrl$path").buildUpon()
+            return "$baseUrl$path".toUri().buildUpon()
         }
 
         fun getThumbnailUri(baseUrl: String, id: String, page: Int): String {
-            val uri = getApiUriBuilder(baseUrl, "/api/archives/$id/thumbnail")
+            val endpoint = if (id.startsWith("TANK_")) "tankoubons" else "archives"
+            val uri = getApiUriBuilder(baseUrl, "/api/$endpoint/$id/thumbnail")
 
             if (page > 1) {
                 uri.appendQueryParameter("page", page.toString())
@@ -106,3 +110,9 @@ class LanraragiSearchMetadata : RaisedSearchMetadata() {
         }
     }
 }
+
+@Serializable
+data class TankArchive(
+    val arcid: String,
+    val pagecount: Int,
+)
