@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.manga.model.PagePreview
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.AroundLayout
@@ -53,7 +54,7 @@ fun PagePreviewScreen(
     state: PagePreviewState,
     pageDialogOpen: Boolean,
     onPageSelected: (Int) -> Unit,
-    onOpenPage: (Int) -> Unit,
+    onOpenPage: (PagePreview) -> Unit,
     onOpenPageDialog: () -> Unit,
     onDismissPageDialog: () -> Unit,
     navigateUp: () -> Unit,

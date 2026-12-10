@@ -21,6 +21,7 @@ import androidx.navigation3.runtime.result.LocalResultEventBus
 import androidx.navigation3.runtime.result.ResultEventBus
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
+import eu.kanade.domain.manga.model.PagePreview
 import eu.kanade.domain.manga.model.toSManga
 import eu.kanade.presentation.browse.components.RemoveMangaDialog
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
@@ -244,7 +245,7 @@ fun MangaScreen(
             mergeWithAnother(scope, navigator, context, successState.manga, smartSearchConfig, viewModel::smartSearchMerge)
         },
         onOpenPagePreview = {
-            openPagePreview(context, successState.chapters.minByOrNull { it.chapter.sourceOrder }?.chapter, it)
+            openPagePreview(context, successState.chapters, it)
         },
         onMorePreviewsClicked = { openMorePagePreviews(navigator, successState.manga) },
         // SY <--
@@ -539,8 +540,15 @@ private fun openMorePagePreviews(navigator: Navigator, manga: Manga) {
     navigator.push(PagePreviewRoute(manga.id))
 }
 
-private fun openPagePreview(context: Context, chapter: Chapter?, page: Int) {
-    chapter ?: return
+private fun openPagePreview(context: Context, chapters: List<ChapterList.Item>, preview: PagePreview) {
+    val chapter =
+        preview.chapterUrl
+            ?.let { chapterUrl ->
+                chapters.find { it.chapter.url == chapterUrl }?.chapter
+            }
+            ?: chapters.minByOrNull { it.chapter.sourceOrder }?.chapter
+            ?: return
+    val page = (preview.chapterPage ?: preview.index) - 1
     context.startActivity(ReaderActivity.newIntent(context, chapter.mangaId, chapter.id, page))
 }
 

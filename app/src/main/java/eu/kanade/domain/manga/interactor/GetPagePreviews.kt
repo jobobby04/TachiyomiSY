@@ -38,7 +38,7 @@ class GetPagePreviews(
             }
             Result.Success(
                 pagePreviews.pagePreviews.map {
-                    PagePreview(it.index, it.imageUrl, source.id, it.cacheKey)
+                    PagePreview(it.index, it.imageUrl, source.id, it.cacheKey, it.chapterUrl, it.chapterPage)
                 },
                 pagePreviews.hasNextPage,
                 pagePreviews.pagePreviewPages,

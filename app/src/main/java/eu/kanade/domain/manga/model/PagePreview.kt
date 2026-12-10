@@ -15,6 +15,8 @@ data class PagePreview(
     val imageUrl: String,
     val source: Long,
     val cacheKey: String = imageUrl,
+    val chapterUrl: String? = null,
+    val chapterPage: Int? = null,
 ) {
     @Transient
     private val _progress: MutableStateFlow<Int> = MutableStateFlow(-1)
@@ -22,5 +24,5 @@ data class PagePreview(
     @Transient
     val progress = _progress.asStateFlow()
 
-    fun getPagePreviewInfo() = PagePreviewInfo(index, imageUrl, cacheKey, _progress)
+    fun getPagePreviewInfo() = PagePreviewInfo(index, imageUrl, cacheKey, chapterUrl, chapterPage, _progress)
 }

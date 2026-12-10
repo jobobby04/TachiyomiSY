@@ -58,8 +58,8 @@ class PagePreviewViewModel(
     init {
         viewModelScope.launch(Dispatchers.IO) {
             val manga = getManga.await(mangaId)!!
-            val chapter = getChaptersByMangaId.await(mangaId).minByOrNull { it.sourceOrder }
-            if (chapter == null) {
+            val chapters = getChaptersByMangaId.await(mangaId)
+            if (chapters.isEmpty()) {
                 state.update {
                     PagePreviewState.Error(Exception("No chapters found"))
                 }
@@ -83,7 +83,7 @@ class PagePreviewViewModel(
                                         previews.hasNextPage,
                                         previews.pageCount,
                                         manga,
-                                        chapter,
+                                        chapters,
                                         source,
                                     )
                                 }
@@ -121,7 +121,7 @@ sealed class PagePreviewState {
         val hasNextPage: Boolean,
         val pageCount: Int?,
         val manga: Manga,
-        val chapter: Chapter,
+        val chapters: List<Chapter>,
         val source: Source,
     ) : PagePreviewState()
 
