@@ -84,9 +84,11 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okhttp3.ResponseBody
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -1268,10 +1270,11 @@ class EHentai(
             .removePrefix("url(")
             .removeSuffix(")")
 
-        val widthOffset = background.first { it.startsWith("-") }
-            .removePrefix("-")
-            .removeSuffix("px")
-            .toInt()
+        val widthOffset = background.firstOrNull { it.startsWith("-") }
+            ?.removePrefix("-")
+            ?.removeSuffix("px")
+            ?.toInt()
+            ?: 0
 
         return EHentaiThumbnailPreview(url, width, height, widthOffset, index)
     }
@@ -1315,35 +1318,55 @@ class EHentai(
     }
 
     private class ThumbnailPreviewInterceptor : Interceptor {
+        // A sheet image backs every thumbnail on its page
+        private val decodedSheets = object : LinkedHashMap<String, Bitmap>(0, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>): Boolean {
+                return size > MAX_DECODED_SHEETS
+            }
+        }
+
         override fun intercept(chain: Interceptor.Chain): Response {
             val request = chain.request()
 
             if (request.url.host == THUMB_DOMAIN && request.url.pathSegments.contains(BLANK_THUMB)) {
                 val thumbnailPreview = EHentaiThumbnailPreview.parseFromUrl(request.url)
+                val cachedSheet = synchronized(decodedSheets) { decodedSheets[thumbnailPreview.imageUrl] }
+                if (cachedSheet != null) {
+                    return Response.Builder()
+                        .request(request)
+                        .protocol(Protocol.HTTP_1_1)
+                        .code(200)
+                        .message("OK")
+                        .body(cropToJpegBody(cachedSheet, thumbnailPreview))
+                        .build()
+                }
                 val response = chain.proceed(request.newBuilder().url(thumbnailPreview.imageUrl).build())
-                if (response.isSuccessful) {
-                    val body = ByteArrayOutputStream()
-                        .use {
-                            val bitmap = BitmapFactory.decodeStream(response.body.byteStream())
-                                ?: throw IOException("Null bitmap($thumbnailPreview)")
-                            Bitmap.createBitmap(
-                                bitmap,
-                                thumbnailPreview.widthOffset,
-                                0,
-                                thumbnailPreview.width.coerceAtMost(bitmap.width - thumbnailPreview.widthOffset),
-                                thumbnailPreview.height.coerceAtMost(bitmap.height),
-                            ).compress(Bitmap.CompressFormat.JPEG, 100, it)
-                            it.toByteArray()
-                        }
-                        .toResponseBody("image/jpeg".toMediaType())
-
-                    return response.newBuilder().body(body).build()
-                } else {
+                if (!response.isSuccessful) {
                     return response
                 }
+                val bitmap = BitmapFactory.decodeStream(response.body.byteStream())
+                    ?: throw IOException("Null bitmap($thumbnailPreview)")
+                synchronized(decodedSheets) { decodedSheets[thumbnailPreview.imageUrl] = bitmap }
+                return response.newBuilder().body(cropToJpegBody(bitmap, thumbnailPreview)).build()
             }
 
             return chain.proceed(request)
+        }
+
+        private fun cropToJpegBody(bitmap: Bitmap, thumbnailPreview: EHentaiThumbnailPreview): ResponseBody {
+            val cropped = Bitmap.createBitmap(
+                bitmap,
+                thumbnailPreview.widthOffset,
+                0,
+                thumbnailPreview.width.coerceAtMost(bitmap.width - thumbnailPreview.widthOffset),
+                thumbnailPreview.height.coerceAtMost(bitmap.height),
+            )
+            return ByteArrayOutputStream()
+                .use {
+                    cropped.compress(Bitmap.CompressFormat.JPEG, 85, it)
+                    it.toByteArray()
+                }
+                .toResponseBody("image/jpeg".toMediaType())
         }
     }
 
@@ -1355,6 +1378,7 @@ class EHentai(
         private const val THUMB_DOMAIN = "ehgt.org"
         private const val BLANK_THUMB = "blank.gif"
         private const val BLANK_PREVIEW_THUMB = "https://$THUMB_DOMAIN/g/$BLANK_THUMB"
+        private const val MAX_DECODED_SHEETS = 4
 
         private val MATCH_YEAR_REGEX = "^\\d{4}\$".toRegex()
         private val MATCH_SEEK_REGEX = "^\\d{2,4}-\\d{1,2}(-\\d{1,2})?".toRegex()
