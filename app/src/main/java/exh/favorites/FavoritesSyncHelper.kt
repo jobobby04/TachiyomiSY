@@ -44,6 +44,7 @@ import tachiyomi.domain.manga.model.FavoriteEntry
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.i18n.sy.SYMR
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -159,9 +160,9 @@ class FavoritesSyncHelper(
         try {
             // Take wake + wifi locks
             ignore { wakeLock?.release() }
-            wakeLock = ignore { context.createPartialWakeLock("teh:ExhFavoritesSyncWakelock") }
+            wakeLock = ignore { context.createPartialWakeLock("teh:ExhFavoritesSyncWakelock").apply { acquire(WAKE_LOCK_TIMEOUT) } }
             ignore { wifiLock?.release() }
-            wifiLock = ignore { context.createWifiLock("teh:ExhFavoritesSyncWifi") }
+            wifiLock = ignore { context.createWifiLock("teh:ExhFavoritesSyncWifi").apply { acquire() } }
 
             // Do not update galleries while syncing favorites
             EHentaiUpdateWorker.cancelBackground(context)
@@ -489,6 +490,8 @@ class FavoritesSyncHelper(
 
     companion object {
         private val THROTTLE_WARN = 1.seconds
+
+        private val WAKE_LOCK_TIMEOUT = 7.days.inWholeMilliseconds
 
         private const val CHECKPOINT_BATCH_SIZE = 25
     }
