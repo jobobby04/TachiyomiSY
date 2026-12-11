@@ -508,7 +508,7 @@ class MangaViewModel(
             val loadedState = state.filterIsInstance<State.Success>().first()
             val manga = loadedState.manga
             // SY -->
-            if (loadedState.source.getMainSource() is PagePreviewSource) {
+            if (previewsRowCount > 0 && loadedState.source.getMainSource() is PagePreviewSource) {
                 if (loadedState.chapters.isNotEmpty()) {
                     getPagePreviews(manga, loadedState.source)
                 }
