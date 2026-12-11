@@ -626,4 +626,11 @@
     <string name="save_search_add_to_feed">加入資訊流</string>
     <string name="save_search_reorder">重新排序</string>
     <string name="save_search_reorder_done">完成</string>
+    <string name="source_categories">圖源分類</string>
+    <string name="pref_source_category_counts">在分類中顯示圖源數量</string>
+    <string name="pref_source_category_counts_summary">在每個分類標題顯示圖源數量</string>
+    <string name="add_category_hint">新分類名稱</string>
+    <string name="pref_sync_use_extra_headers">使用額外標頭</string>
+    <string name="pref_sync_extra_headers">額外標頭</string>
+    <string name="pref_sync_extra_headers_summ">以「名稱: 值」格式輸入代理標頭，並以逗號分隔。值不能包含逗號</string>
 </resources>
