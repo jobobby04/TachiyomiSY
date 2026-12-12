@@ -557,10 +557,26 @@
     <string name="merge_drag_to_set_priority">Öncelik ayarlamak için sürükleyin</string>
     <string name="action_stop">Durdur</string>
     <string name="eh_autoscroll_gestures">Otomatik kaydırma hareketleri</string>
-    <string name="eh_autoscroll_gestures_help_message">Otomatik kaydırma açık:\n- Duraklatmak ya da devam ettirmek için dokunun\n- Yukarı ya da aşağı kaydırarak hızı ayarlayın\n- Elle kaydırmak için iki parmağınızı kullanın\n- Durdurmak için yana kaydırın\n\nOtomatik kaydırma kapalı:\n- Başlatmak için yana kaydırın\n\nHareketleri kullanmak için okuyucu menüsünü kapatın.</string>
+    <string name="eh_autoscroll_gestures_help_message">Otomatik kaydırma açık:\n- Duraklatmak ya da devam ettirmek için dokunun\n- Yukarı ya da aşağı kaydırarak hızı ayarlayın\n- Elle kaydırmak için iki parmağınızı kullanın\n- Durdurmak için yana kaydırın\n\nOtomatik kaydırma kapalı:\n- Başlatmak için yana kaydırın (otomatik kaydırma kontrolleri açıksa)\n\nHareketleri kullanmak için okuyucu menüsünü kapatın.</string>
     <string name="eh_autoscroll_gesture_toasts">Hareket bildirimleri</string>
     <string name="eh_autoscroll_gesture_toasts_help_message">Bu seçenek etkin olduğunda başlatma, duraklatma, devam etme, durdurma, hız değiştirme veya bölüm değiştirme gibi otomatik kaydırma eylemlerinden sonra okuyucu tarafından bir bilgi mesajı gösterilir. Bu seçenek devre dışı olduğunda tüm hareketler aynı şekilde çalışır ancak bilgi mesajları gösterilmez.</string>
     <string name="remove_merged_entries">Girdileri kitaplıktan kaldır</string>
     <string name="collate_tags">Etiketleri birleştir</string>
     <string name="action_sort_feed">Akışı sırala</string>
+    <string name="saved_searches_manage">Kaydedilmiş aramaları yönet</string>
+    <string name="save_search_rename">Yeniden adlandır</string>
+    <string name="save_search_update">Filtreleri güncelle</string>
+    <string name="save_search_update_message">Kaydedilmiş aramanın sorgu ve filtrelerini günceller.</string>
+    <string name="save_search_add_to_feed">Akışa ekle</string>
+    <string name="save_search_reorder">Sırala</string>
+    <string name="save_search_reorder_done">Tamam</string>
+    <string name="source_categories">Kaynak kategoriler</string>
+    <string name="pref_source_category_counts">Kategorilerin kaynak sayısını göster</string>
+    <string name="pref_source_category_counts_summary">Kaynak sayısını her kategorinin başlığında göster</string>
+    <string name="add_category_hint">Yeni kategori adı</string>
+    <string name="favorites_sync_cancelled">Eşitleme iptal edildi</string>
+    <string name="favorites_sync_cancelled_message">Favorilerin eşitlemesi iptal edildi. Eşitleme ilerlemes kaydedildi, devam etmek için yeni bir eşitleme başlatın.</string>
+    <string name="pref_sync_use_extra_headers">Ek başlıklar kullan</string>
+    <string name="pref_sync_extra_headers">Ek başlıklar</string>
+    <string name="pref_sync_extra_headers_summ">Ara sunucu başlıklarını \"İsim: değer\" olarak virgüllerle ayrılmış şekilde girin. Değerler virgül içeremez</string>
 </resources>
