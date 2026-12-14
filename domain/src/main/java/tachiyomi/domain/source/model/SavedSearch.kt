@@ -9,4 +9,5 @@ data class SavedSearch(
     val name: String,
     val query: String?,
     val filtersJson: String?,
+    val searchOrder: Long,
 )

@@ -258,6 +258,23 @@ class SettingsConvergenceTest {
     }
 
     @Test
+    fun `a reordered saved search reaches the other device and both keep the new order`() {
+        fun searches(vararg orders: Pair<String, Long>) = SettingsItems(
+            savedSearches = orders.map { (name, order) -> BackupSavedSearch(name = name, query = "q", source = 7, order = order) },
+        )
+
+        a.hold(searches("A" to 0, "B" to 1))
+        rounds(3, a, b)
+
+        a.hold(searches("A" to 1, "B" to 0))
+        a.sync()
+        b.sync()
+
+        assertEquals(mapOf("A" to 1L, "B" to 0L), b.settings.savedSearches.associate { it.name to it.order })
+        assertQuiet(a, b)
+    }
+
+    @Test
     fun `source preferences, sources, extension stores and saved searches follow the same rule`() {
         fun settings(quality: String, query: String, sourceName: String, storeName: String) = SettingsItems(
             sources = listOf(BackupSource(sourceName, 7)),

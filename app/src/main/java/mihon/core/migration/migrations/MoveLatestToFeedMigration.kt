@@ -45,6 +45,7 @@ class MoveLatestToFeedMigration(
                     name = content["name"]!!.jsonPrimitive.content,
                     query = content["query"]!!.jsonPrimitive.contentOrNull?.nullIfBlank(),
                     filtersJson = Json.encodeToString(content["filters"]!!.jsonArray),
+                    searchOrder = 0,
                 )
             }.getOrNull()
         }

@@ -19,6 +19,7 @@ class SavedSearchBackupCreator(
                 name = it.name,
                 query = it.query.orEmpty(),
                 filterList = it.filtersJson ?: "[]",
+                order = it.searchOrder,
             )
         }
     }

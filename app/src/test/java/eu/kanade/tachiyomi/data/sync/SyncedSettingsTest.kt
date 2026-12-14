@@ -95,6 +95,18 @@ class SyncedSettingsTest {
     }
 
     @Test
+    fun `a reordered saved search is uploaded as a changed setting`() {
+        val reordered = SettingsItems(
+            savedSearches = listOf(BackupSavedSearch(name = "Search", query = "q", source = 7, order = 2)),
+        )
+
+        val upload = settingsUpload(reordered, record = fingerprints(local), protoBuf = ProtoBuf)
+
+        assertEquals(reordered.savedSearches, upload.items.savedSearches)
+        assertEquals(fingerprints(reordered), upload.sent)
+    }
+
+    @Test
     fun `a string set listed in another order is the same setting`() {
         fun categories(vararg ids: String) =
             SettingsItems(preferences = listOf(BackupPreference("categories", StringSetPreferenceValue(linkedSetOf(*ids)))))

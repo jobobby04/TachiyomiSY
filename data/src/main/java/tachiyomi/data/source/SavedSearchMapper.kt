@@ -20,6 +20,7 @@ object SavedSearchMapper {
             name = name,
             query = query,
             filtersJson = filtersJson,
+            searchOrder = searchOrder,
         )
     }
 }

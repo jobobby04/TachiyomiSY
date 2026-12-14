@@ -25,8 +25,20 @@ class SavedSearchRestorer(
                     query = it.query.nullIfBlank(),
                     filtersJson = it.filterList.nullIfBlank()
                         ?.takeUnless { f -> f == "[]" },
+                    searchOrder = it.order,
                 )
             },
         )
+
+        // The upsert keeps the order of searches that already exist, so arrange them in the backup's order afterwards.
+        backupSavedSearches
+            .groupBy { it.source }
+            .forEach { (source, searches) ->
+                val idsByName = savedSearchRepository.getBySourceId(source).associateBy { it.name }
+                val orderedIds = searches
+                    .sortedBy { it.order }
+                    .mapNotNull { idsByName[it.name]?.id }
+                savedSearchRepository.updateAllOrders(orderedIds, source)
+            }
     }
 }
