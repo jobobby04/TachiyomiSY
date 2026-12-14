@@ -28,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -71,9 +70,6 @@ import kotlin.reflect.full.declaredFunctions
 fun SettingsDebugScreen() {
     val navigator = LocalNavigator.current
     val scope = rememberCoroutineScope()
-    DisposableEffect(Unit) {
-        onDispose { navigator.pop() }
-    }
     val context = LocalContext.current
     val debugFunctions = remember { context.appGraph.debugFunctions }
     val preferenceStore = remember { context.appGraph.preferenceStore }
@@ -99,6 +95,7 @@ fun SettingsDebugScreen() {
             AppBar(
                 title = "DEBUG MENU",
                 scrollBehavior = scrollBehavior,
+                navigateUp = navigator::pop,
             )
         },
     ) { paddingValues ->
