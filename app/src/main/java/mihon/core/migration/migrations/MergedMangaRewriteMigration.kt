@@ -81,7 +81,7 @@ class MergedMangaRewriteMigration(
                 }
 
                 updateManga.awaitAll(mangaToUpdate)
-                mergeInserts.forEach { (mangaId, sortMode, infoId) -> insertMerge.await(mangaId, sortMode, infoId) }
+                mergeInserts.forEach { (mangaId, sortMode, infoId) -> insertMerge.await(mangaId, sortMode, infoId, false) }
                 insertMergedEntry.awaitAll(mergedEntries)
 
                 val loadedMangaList = mangaConfigs

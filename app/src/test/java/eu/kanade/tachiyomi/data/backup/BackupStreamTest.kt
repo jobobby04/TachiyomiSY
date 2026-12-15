@@ -123,7 +123,12 @@ class BackupStreamTest {
                         mergedEntries = listOf(
                             BackupMergedEntry(isInfoManga = true, mangaUrl = url, mangaSourceId = source),
                         )
-                        mergeSettings = BackupMergeSettings(chapterSortMode = 2, infoMangaUrl = url, infoMangaSourceId = source)
+                        mergeSettings = BackupMergeSettings(
+                            chapterSortMode = 2,
+                            infoMangaUrl = url,
+                            infoMangaSourceId = source,
+                            copyReadState = true,
+                        )
                         flatMetadata = BackupFlatMetadata(
                             searchMetadata = BackupSearchMetadata(uploader = "uploader", extra = "{}", extraVersion = 3),
                             searchTags = listOf(BackupSearchTag(namespace = "artist", name = "name", type = 1)),

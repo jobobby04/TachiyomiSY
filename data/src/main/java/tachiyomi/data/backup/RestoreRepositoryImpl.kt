@@ -416,7 +416,7 @@ class RestoreRepositoryImpl(
             } else {
                 null
             }
-            mangaMergeRepository.insertMerge(mergeMangaId, settings.chapterSortMode, infoMangaId)
+            mangaMergeRepository.insertMerge(mergeMangaId, settings.chapterSortMode, infoMangaId, settings.copyReadState)
         }
         val dbMergedEntries = mangaMergeRepository.getAllEntries()
         entries.forEach { entry ->

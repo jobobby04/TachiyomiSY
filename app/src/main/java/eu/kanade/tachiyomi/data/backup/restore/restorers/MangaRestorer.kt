@@ -130,6 +130,7 @@ class MangaRestorer(
                 chapterSortMode = settings.chapterSortMode,
                 infoMangaUrl = settings.infoMangaUrl,
                 infoMangaSourceId = settings.infoMangaSourceId,
+                copyReadState = settings.copyReadState,
             )
         }
         val refs = backupManga.mergedEntries
@@ -140,6 +141,7 @@ class MangaRestorer(
             chapterSortMode = sortMode,
             infoMangaUrl = infoRef?.mangaUrl.orEmpty(),
             infoMangaSourceId = infoRef?.mangaSourceId ?: 0L,
+            copyReadState = false,
         )
     }
     // SY <--

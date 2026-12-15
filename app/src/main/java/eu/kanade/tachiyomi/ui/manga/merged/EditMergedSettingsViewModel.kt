@@ -54,6 +54,7 @@ class EditMergedSettingsViewModel(
         data class Ready(
             val sortMode: Int,
             val infoMangaId: Long?,
+            val copyReadState: Boolean,
             val entries: List<Entry>,
             val pendingConfirm: PendingConfirm?,
         ) : State {
@@ -127,6 +128,7 @@ class EditMergedSettingsViewModel(
         return State.Ready(
             sortMode = settings?.chapterSortMode ?: MergeSettings.CHAPTER_SORT_NONE,
             infoMangaId = settings?.infoMangaId,
+            copyReadState = settings?.copyReadState ?: false,
             entries = entries,
             pendingConfirm = null,
         )
@@ -143,6 +145,13 @@ class EditMergedSettingsViewModel(
         _state.update { current ->
             val ready = current as? State.Ready ?: return@update current
             ready.copy(infoMangaId = ready.entries.getOrNull(index)?.entry?.mangaId)
+        }
+    }
+
+    fun onCopyReadStateChange(enabled: Boolean) {
+        _state.update { current ->
+            val ready = current as? State.Ready ?: return@update current
+            ready.copy(copyReadState = enabled)
         }
     }
 
@@ -203,7 +212,7 @@ class EditMergedSettingsViewModel(
     fun save() {
         val ready = _state.value as? State.Ready ?: return
         viewModelScope.launch {
-            updateMergedSettings.awaitMerge(mangaId, ready.sortMode, ready.infoMangaId)
+            updateMergedSettings.awaitMerge(mangaId, ready.sortMode, ready.infoMangaId, ready.copyReadState)
             if (ready.entries.isNotEmpty()) {
                 updateMergedSettings.awaitAll(ready.entries.map { it.entry })
             }

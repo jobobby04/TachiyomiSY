@@ -89,6 +89,7 @@ class MangaBackupCreator(
                         chapterSortMode = settings.chapterSortMode,
                         infoMangaUrl = infoManga?.url.orEmpty(),
                         infoMangaSourceId = infoManga?.source ?: 0L,
+                        copyReadState = settings.copyReadState,
                     )
                 }
             }

@@ -1,0 +1,5 @@
+-- SY-specific file
+
+ALTER TABLE merge ADD COLUMN copy_read_state INTEGER NOT NULL DEFAULT 0;
+
+CREATE INDEX merged_entry_manga_id_index ON merged_entry(manga_id);

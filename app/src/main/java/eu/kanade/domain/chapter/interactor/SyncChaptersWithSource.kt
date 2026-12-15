@@ -24,8 +24,11 @@ import tachiyomi.domain.chapter.model.ChapterRemoteUpdate
 import tachiyomi.domain.chapter.model.NoChaptersException
 import tachiyomi.domain.chapter.repository.ChapterRepository
 import tachiyomi.domain.chapter.service.ChapterRecognition
+import tachiyomi.domain.history.interactor.UpsertHistory
+import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.repository.MangaMergeRepository
 import tachiyomi.source.local.isLocal
 import java.util.TreeSet
 import kotlin.time.Clock
@@ -43,6 +46,8 @@ class SyncChaptersWithSource(
     private val libraryPreferences: LibraryPreferences,
     // SY -->
     private val syncPreferences: SyncPreferences,
+    private val mangaMergeRepository: MangaMergeRepository,
+    private val upsertHistory: UpsertHistory,
     // SY <--
 ) {
 
@@ -225,8 +230,26 @@ class SyncChaptersWithSource(
             chapter
         }
 
+        // SY --> (carry read state over from another entry's read chapter)
+        val mergeReadStates = mangaMergeRepository.getMergeSettingsByEntry(manga.id)
+            ?.takeIf { it.copyReadState }
+            ?.let { settings ->
+                mangaMergeRepository.getMergeReadStates(settings.mangaId).associateBy { it.chapterNumber }
+            }
+            .orEmpty()
+        val inheritedReadUrls = mutableSetOf<String>()
+        var chaptersToAdd = toAdd.map { chapter ->
+            if (chapter.read || !chapter.isRecognizedNumber || chapter.chapterNumber !in mergeReadStates) {
+                chapter
+            } else {
+                inheritedReadUrls.add(chapter.url)
+                changedOrDuplicateReadUrls.add(chapter.url)
+                chapter.copy(read = true)
+            }
+        }
+        // SY <--
+
         // SY --> (carry over reading progress)
-        var chaptersToAdd = toAdd
         if (manga.isEhBasedManga()) {
             val finalAdded = chaptersToAdd.filterNot { it.url in changedOrDuplicateReadUrls }
             if (finalAdded.isNotEmpty()) {
@@ -255,6 +278,24 @@ class SyncChaptersWithSource(
         )
         // SY -->
         syncPreferences.forgetDeletedChapters(added.map(tombstoneKey))
+        if (inheritedReadUrls.isNotEmpty()) {
+            val inheritedHistory = added.mapNotNull { chapter ->
+                if (chapter.url in inheritedReadUrls) {
+                    mergeReadStates[chapter.chapterNumber]?.readAt?.let { readAt ->
+                        HistoryUpdate(
+                            chapterId = chapter.id,
+                            readAt = readAt,
+                            sessionReadDuration = 0,
+                        )
+                    }
+                } else {
+                    null
+                }
+            }
+            if (inheritedHistory.isNotEmpty()) {
+                upsertHistory.awaitAll(inheritedHistory)
+            }
+        }
         // SY <--
         val excludedScanlators = getExcludedScanlators.await(manga.id).toHashSet()
 

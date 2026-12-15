@@ -2,6 +2,7 @@ package tachiyomi.domain.manga.repository
 
 import kotlinx.coroutines.flow.Flow
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.manga.model.MergeReadState
 import tachiyomi.domain.manga.model.MergeSettings
 import tachiyomi.domain.manga.model.MergedEntry
 
@@ -11,11 +12,17 @@ import tachiyomi.domain.manga.model.MergedEntry
 interface MangaMergeRepository {
     suspend fun getMergeSettings(mergeId: Long): MergeSettings?
 
+    suspend fun getMergeSettingsByEntry(mangaId: Long): MergeSettings?
+
     suspend fun subscribeMergeSettings(mergeId: Long): Flow<MergeSettings?>
 
-    suspend fun updateMergeSettings(mergeId: Long, chapterSortMode: Int, infoMangaId: Long?): Boolean
+    suspend fun updateMergeSettings(mergeId: Long, chapterSortMode: Int, infoMangaId: Long?, copyReadState: Boolean): Boolean
 
-    suspend fun insertMerge(mangaId: Long, chapterSortMode: Int, infoMangaId: Long?)
+    suspend fun insertMerge(mangaId: Long, chapterSortMode: Int, infoMangaId: Long?, copyReadState: Boolean)
+
+    suspend fun getMergeReadStates(mergeId: Long): List<MergeReadState>
+
+    suspend fun inheritMergeReadState(mergeId: Long)
 
     suspend fun getEntriesById(id: Long): List<MergedEntry>
 

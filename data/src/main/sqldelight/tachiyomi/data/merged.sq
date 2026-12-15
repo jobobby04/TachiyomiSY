@@ -6,6 +6,7 @@ CREATE TABLE merge(
     manga_id INTEGER NOT NULL PRIMARY KEY,
     chapter_sort_mode INTEGER NOT NULL DEFAULT 0,
     info_manga_id INTEGER,
+    copy_read_state INTEGER AS Boolean NOT NULL DEFAULT 0,
     FOREIGN KEY(manga_id) REFERENCES manga (id)
     ON DELETE CASCADE,
     FOREIGN KEY(info_manga_id) REFERENCES manga (id)
@@ -28,23 +29,91 @@ CREATE TABLE merged_entry(
 );
 
 CREATE INDEX merged_entry_merge_id_index ON merged_entry(merge_id);
+CREATE INDEX merged_entry_manga_id_index ON merged_entry(manga_id);
 
 selectMerge:
-SELECT manga_id, chapter_sort_mode, info_manga_id
+SELECT manga_id, chapter_sort_mode, info_manga_id, copy_read_state
 FROM merge
 WHERE manga_id = :mangaId;
 
+selectMergeByEntryMangaId:
+SELECT M.manga_id, M.chapter_sort_mode, M.info_manga_id, M.copy_read_state
+FROM merge AS M
+JOIN merged_entry AS ME
+ON ME.merge_id = M.manga_id
+WHERE ME.manga_id = :mangaId
+LIMIT 1;
+
+selectMergeReadStates:
+SELECT
+    C.remote_chapter_number AS chapter_number,
+    MAX(H.read_at) AS read_at
+FROM chapter AS C
+JOIN merged_entry AS ME
+ON ME.manga_id = C.manga_id
+LEFT JOIN history AS H
+ON H.chapter_id = C.id
+WHERE ME.merge_id = :mergeId
+AND C.user_read = 1
+AND C.remote_chapter_number >= 0
+GROUP BY C.remote_chapter_number;
+
+-- Carries the read time of a read duplicate over to an unread chapter of the same number.
+inheritMergeReadStateHistory:
+INSERT INTO history(manga_id, chapter_id, read_at, read_duration)
+SELECT C.manga_id, C.id, MAX(H.read_at), 0
+FROM chapter AS C
+JOIN merged_entry AS ME
+ON ME.manga_id = C.manga_id
+JOIN chapter AS C2
+ON C2.manga_id != C.manga_id
+AND C2.remote_chapter_number = C.remote_chapter_number
+AND C2.user_read = 1
+JOIN merged_entry AS ME2
+ON ME2.manga_id = C2.manga_id
+LEFT JOIN history AS H
+ON H.chapter_id = C2.id
+WHERE ME.merge_id = :mergeId
+AND ME2.merge_id = :mergeId
+AND C.user_read = 0
+AND C.remote_chapter_number >= 0
+AND H.read_at IS NOT NULL
+GROUP BY C.manga_id, C.id
+ON CONFLICT(chapter_id) DO UPDATE SET
+    read_at = excluded.read_at,
+    read_duration = read_duration + excluded.read_duration;
+
+-- Runs after the history insert, while the chapters are still unread.
+inheritMergeReadStateMark:
+UPDATE chapter
+SET user_read = 1
+WHERE manga_id IN (SELECT manga_id FROM merged_entry WHERE merge_id = :mergeId)
+AND user_read = 0
+AND remote_chapter_number >= 0
+AND EXISTS (
+    SELECT 1
+    FROM chapter AS C2
+    JOIN merged_entry AS ME2
+    ON ME2.manga_id = C2.manga_id
+    WHERE ME2.merge_id = :mergeId
+    AND C2.manga_id != chapter.manga_id
+    AND C2.remote_chapter_number = chapter.remote_chapter_number
+    AND C2.user_read = 1
+);
+
 insertMerge:
-INSERT INTO merge(manga_id, chapter_sort_mode, info_manga_id)
-VALUES (:mangaId, :chapterSortMode, :infoMangaId)
+INSERT INTO merge(manga_id, chapter_sort_mode, info_manga_id, copy_read_state)
+VALUES (:mangaId, :chapterSortMode, :infoMangaId, :copyReadState)
 ON CONFLICT(manga_id) DO UPDATE SET
     chapter_sort_mode = excluded.chapter_sort_mode,
-    info_manga_id = excluded.info_manga_id;
+    info_manga_id = excluded.info_manga_id,
+    copy_read_state = excluded.copy_read_state;
 
 updateMerge:
 UPDATE merge SET
     chapter_sort_mode = :chapterSortMode,
-    info_manga_id = :infoMangaId
+    info_manga_id = :infoMangaId,
+    copy_read_state = :copyReadState
 WHERE manga_id = :mangaId;
 
 selectEntriesByMergeId:

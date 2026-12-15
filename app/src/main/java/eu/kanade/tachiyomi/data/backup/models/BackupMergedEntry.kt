@@ -30,4 +30,5 @@ data class BackupMergeSettings(
     @ProtoNumber(1) var chapterSortMode: Int = 0,
     @ProtoNumber(2) var infoMangaUrl: String = "",
     @ProtoNumber(3) var infoMangaSourceId: Long = 0,
+    @ProtoNumber(4) var copyReadState: Boolean = false,
 )

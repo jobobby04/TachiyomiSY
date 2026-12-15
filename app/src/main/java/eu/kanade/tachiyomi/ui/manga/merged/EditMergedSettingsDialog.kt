@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.manga.merged
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,6 +27,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -131,6 +133,8 @@ fun EditMergedSettingsDialog(
                     MergedSettingsHeader(
                         sortMode = sortMode,
                         onSortModeChange = viewModel::onSortModeChange,
+                        copyReadState = ready.copyReadState,
+                        onCopyReadStateChange = viewModel::onCopyReadStateChange,
                         infoOptions = entries.map {
                             InfoOption(it.manga, it.source.toString())
                         },
@@ -185,6 +189,8 @@ fun EditMergedSettingsDialog(
 private fun MergedSettingsHeader(
     sortMode: Int,
     onSortModeChange: (Int) -> Unit,
+    copyReadState: Boolean,
+    onCopyReadStateChange: (Boolean) -> Unit,
     infoOptions: List<InfoOption>,
     infoIndex: Int,
     onInfoIndexChange: (Int) -> Unit,
@@ -219,6 +225,31 @@ private fun MergedSettingsHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 8.dp),
             )
+            AnimatedVisibility(visible = selectedMode != DedupeModes.first()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onCopyReadStateChange(!copyReadState) }
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(SYMR.strings.merge_copy_read_state),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = stringResource(SYMR.strings.merge_copy_read_state_summary),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = copyReadState,
+                        onCheckedChange = onCopyReadStateChange,
+                    )
+                }
+            }
         }
 
         SectionHeader(

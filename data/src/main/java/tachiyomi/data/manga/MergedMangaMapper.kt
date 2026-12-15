@@ -1,7 +1,9 @@
 package tachiyomi.data.manga
 
+import tachiyomi.domain.manga.model.MergeReadState
 import tachiyomi.domain.manga.model.MergeSettings
 import tachiyomi.domain.manga.model.MergedEntry
+import kotlin.time.Instant
 
 /**
  * SY-specific file
@@ -11,11 +13,23 @@ object MergedMangaMapper {
         mangaId: Long,
         chapterSortMode: Long,
         infoMangaId: Long?,
+        copyReadState: Boolean,
     ): MergeSettings {
         return MergeSettings(
             mangaId = mangaId,
             chapterSortMode = chapterSortMode.toInt(),
             infoMangaId = infoMangaId,
+            copyReadState = copyReadState,
+        )
+    }
+
+    fun mapMergeReadState(
+        chapterNumber: Double,
+        readAt: Instant?,
+    ): MergeReadState {
+        return MergeReadState(
+            chapterNumber = chapterNumber,
+            readAt = readAt,
         )
     }
 
