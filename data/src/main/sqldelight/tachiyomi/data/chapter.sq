@@ -31,6 +31,11 @@ CREATE INDEX chapter_state_date_fetch_index ON chapter(state_date_fetch);
 CREATE INDEX chapter_unread_state_date_fetch_index ON chapter(state_date_fetch) WHERE user_read = 0;
 
 -- SY -->
+CREATE INDEX chapter_remote_url_index ON chapter(remote_url);
+CREATE INDEX chapter_manga_id_state_last_modified_at_index ON chapter(manga_id, state_last_modified_at);
+-- SY <--
+
+-- SY -->
 CREATE TRIGGER update_last_modified_at_chapter
 AFTER UPDATE ON chapter
 FOR EACH ROW
