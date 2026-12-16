@@ -95,6 +95,7 @@ import org.jsoup.nodes.Element
 import org.jsoup.nodes.TextNode
 import rx.Observable
 import tachiyomi.core.common.preference.PreferenceStore
+import tachiyomi.core.common.util.lang.runAsObservable
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.URLEncoder
@@ -445,33 +446,22 @@ class EHentai(
         }
     }
 
+    // A loop, not recursion: a big gallery spans dozens of thumbnail pages, which overflowed the stack
+    override suspend fun getPageList(chapter: SChapter): List<Page> {
+        val urls = mutableListOf<String>()
+        var nextUrl: String? = baseUrl + chapter.url
+        while (nextUrl != null) {
+            val document = client.newCall(chapterPageRequest(nextUrl)).awaitSuccess().asJsoup()
+            urls += parseChapterPage(document)
+            nextUrl = nextPageUrl(document)
+        }
+        return urls.mapIndexed { index, url -> Page(index, url) }
+    }
+
     @Deprecated("Use the 1.x API instead", replaceWith = ReplaceWith("getPageList"))
     override fun fetchPageList(
         chapter: SChapter,
-    ): Observable<List<Page>> = fetchChapterPage(chapter, baseUrl + chapter.url)
-        .map {
-            it.mapIndexed { i, s ->
-                Page(i, s)
-            }
-        }!!
-
-    private fun fetchChapterPage(
-        chapter: SChapter,
-        np: String,
-        pastUrls: List<String> = emptyList(),
-    ): Observable<List<String>> {
-        val urls = ArrayList(pastUrls)
-        return chapterPageCall(np).flatMap {
-            val jsoup = it.asJsoup()
-            urls += parseChapterPage(jsoup)
-            val nextUrl = nextPageUrl(jsoup)
-            if (nextUrl != null) {
-                fetchChapterPage(chapter, nextUrl, urls)
-            } else {
-                Observable.just(urls)
-            }
-        }
-    }
+    ): Observable<List<Page>> = runAsObservable { getPageList(chapter) }
 
     private fun parseChapterPage(response: Element) = with(response) {
         select(".gdtm a").map {
@@ -483,9 +473,6 @@ class EHentai(
         ).sortedBy(Pair<Int, String>::first).map { it.second }
     }
 
-    private fun chapterPageCall(np: String): Observable<Response> {
-        return client.newCall(chapterPageRequest(np)).asObservableSuccess()
-    }
     private fun chapterPageRequest(np: String): Request {
         return exGet(url = np, additionalHeaders = headers)
     }
