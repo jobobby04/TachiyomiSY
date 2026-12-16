@@ -446,7 +446,6 @@ class EHentai(
         }
     }
 
-    // A loop, not recursion: a big gallery spans dozens of thumbnail pages, which overflowed the stack
     override suspend fun getPageList(chapter: SChapter): List<Page> {
         val urls = mutableListOf<String>()
         var nextUrl: String? = baseUrl + chapter.url
