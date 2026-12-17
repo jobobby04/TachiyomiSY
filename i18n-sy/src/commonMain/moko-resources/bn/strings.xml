@@ -565,4 +565,18 @@
     <string name="include_all_read_entries">সব পড়া এন্ট্রি অন্তর্ভুক্ত করুন</string>
     <string name="ignore_non_library_entries">লাইব্রেরির বাইরের এন্ট্রি উপেক্ষা করুন</string>
     <string name="humanize_fallback">কিছুক্ষণ আগে</string>
+    <string name="saved_searches_manage">সংরক্ষিত অনুসন্ধান পরিচালনা করুন</string>
+    <string name="save_search_rename">নাম পরিবর্তন</string>
+    <string name="save_search_update">ফিল্টার আপডেট করুন</string>
+    <string name="save_search_update_message">এতে সংরক্ষিত অনুসন্ধানের কোয়েরি ও ফিল্টার আপডেট হবে।</string>
+    <string name="save_search_add_to_feed">ফিডে যোগ করুন</string>
+    <string name="save_search_reorder">পুনর্বিন্যাস</string>
+    <string name="save_search_reorder_done">সম্পন্ন</string>
+    <string name="source_categories">সোর্স ক্যাটাগরি</string>
+    <string name="pref_source_category_counts">ক্যাটাগরিতে সোর্সের সংখ্যা দেখান</string>
+    <string name="pref_source_category_counts_summary">প্রতিটি ক্যাটাগরির শিরোনামে সোর্সের সংখ্যা দেখান</string>
+    <string name="add_category_hint">নতুন ক্যাটাগরির নাম</string>
+    <string name="pref_sync_use_extra_headers">অতিরিক্ত হেডার ব্যবহার করুন</string>
+    <string name="pref_sync_extra_headers">অতিরিক্ত হেডার</string>
+    <string name="pref_sync_extra_headers_summ">প্রক্সি হেডারগুলো \"Name: value\" আকারে কমা দিয়ে আলাদা করে লিখুন। মানে কমা থাকতে পারবে না</string>
 </resources>
