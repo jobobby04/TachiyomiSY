@@ -102,6 +102,8 @@ class SourcePreferences(
 
     val dataSaverServer: Preference<String> = preferenceStore.getString("data_saver_server", "")
 
+    val dataSaverImagorServer: Preference<String> = preferenceStore.getString("data_saver_imagor_server", "")
+
     val dataSaverColorBW: Preference<Boolean> = preferenceStore.getBoolean("data_saver_color_bw", false)
 
     val dataSaverExcludedSources: Preference<Set<String>> = preferenceStore.getStringSet("data_saver_excluded", emptySet())
@@ -112,6 +114,7 @@ class SourcePreferences(
         NONE,
         BANDWIDTH_HERO,
         WSRV_NL,
+        IMAGOR,
     }
 
     val allowLocalSourceHiddenFolders: Preference<Boolean> = preferenceStore.getBoolean("allow_local_source_hidden_folders", false)

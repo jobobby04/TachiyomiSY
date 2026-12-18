@@ -148,6 +148,9 @@
     <string name="wsrv">wsrv.nl</string>
     <string name="bandwidth_data_saver_server">Bandwidth Hero Proxy Server</string>
     <string name="data_saver_server_summary">Put Bandwidth Hero Proxy server url here</string>
+    <string name="imagor">Imagor (self-hosted image proxy)</string>
+    <string name="imagor_data_saver_server">Imagor Server</string>
+    <string name="data_saver_imagor_server_summary">Put Imagor server url here, started with -imagor-unsafe so unsigned urls are allowed</string>
     <string name="pref_include_chapter_url_hash">Include chapter URL hash</string>
     <string name="pref_include_chapter_url_hash_desc">Append the first six characters of the chapter URL's MD5 hash to the chapter file or folder name.</string>
 
