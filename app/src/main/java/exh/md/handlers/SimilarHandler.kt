@@ -7,6 +7,7 @@ import exh.md.dto.SimilarMangaDto
 import exh.md.service.MangaDexService
 import exh.md.service.SimilarService
 import exh.md.utils.MangaDexRelation
+import exh.md.utils.MdConstants
 import exh.md.utils.MdUtil
 import exh.metadata.metadata.MangaDexSearchMetadata
 import kotlinx.coroutines.Dispatchers
@@ -54,8 +55,11 @@ class SimilarHandler(
         relatedListDto: RelationListDto,
     ): MetadataMangasPage {
         val ids = relatedListDto.data
-            .mapNotNull { it.relationships.firstOrNull() }
+            .sortedBy { MdConstants.relatedMangaOrder.indexOf(it.attributes.relation).takeIf { i -> i >= 0 } ?: Int.MAX_VALUE }
+            .flatMap { it.relationships }
             .map { it.id }
+            .distinct()
+            .take(MdConstants.relatedMangaLimit)
 
         val mangaList = service.viewMangas(ids).data.map {
             MdUtil.createMangaEntry(it, lang)

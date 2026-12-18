@@ -48,6 +48,7 @@ data class MangaAttributesDto(
 data class TagDto(
     val id: String,
     val attributes: TagAttributesDto,
+    val group: String = "",
 )
 
 @Serializable
@@ -65,6 +66,7 @@ data class RelationshipDto(
 @Serializable
 data class IncludesAttributesDto(
     val name: String? = null,
+    val username: String? = null,
     val fileName: String? = null,
 )
 
@@ -120,6 +122,7 @@ data class CoverDto(
 @Serializable
 data class CoverAttributesDto(
     val fileName: String,
+    val locale: String?,
 )
 
 @Serializable

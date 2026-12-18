@@ -3,66 +3,44 @@ package exh.md.handlers
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.source.model.Page
-import eu.kanade.tachiyomi.util.asJsoup
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Headers
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.Response
 
 /**
  * SY-specific file
  */
-class ComikeyHandler(cloudflareClient: OkHttpClient, userAgent: String) {
-    val baseUrl = "https://comikey.com"
-    private val apiUrl = "$baseUrl/sapi"
+class ComikeyHandler(client: OkHttpClient, userAgent: String) {
     val headers = Headers.Builder()
         .add("User-Agent", userAgent)
         .build()
 
-    val client: OkHttpClient = cloudflareClient
-
-    private val urlForbidden = "https://fakeimg.pl/1800x2252/FFFFFF/000000/?font_size=120&text=This%20chapter%20is%20not%20available%20for%20free.%0A%0AIf%20you%20have%20purchased%20this%20chapter%2C%20please%20%0Aopen%20the%20website%20in%20web%20view%20and%20log%20in."
+    val client: OkHttpClient = client
 
     suspend fun fetchPageList(externalUrl: String): List<Page> {
         val httpUrl = externalUrl.toHttpUrl()
-        val mangaId = getMangaId(httpUrl.pathSegments[1])
-        val response = client.newCall(pageListRequest(mangaId, httpUrl.pathSegments[2])).awaitSuccess()
-        val request = getActualPageList(response) ?: return listOf(Page(0, urlForbidden, urlForbidden))
-        return pageListParse(client.newCall(request).awaitSuccess())
-    }
-
-    suspend fun getMangaId(mangaUrl: String): Int {
-        val response = client.newCall(GET("$baseUrl/read/$mangaUrl")).awaitSuccess()
-        val url = response.asJsoup().selectFirst("meta[property=og:url]")!!.attr("content")
-        return url.trimEnd('/').substringAfterLast('/').toInt()
-    }
-
-    private fun pageListRequest(mangaId: Int, chapterGuid: String): Request {
-        return GET("$apiUrl/comics/$mangaId/read?format=json&content=EPI-$chapterGuid", headers)
-    }
-
-    private fun getActualPageList(response: Response): Request? {
-        val element = Json.parseToJsonElement(response.body.string()).jsonObject
-        val ok = element["ok"]?.jsonPrimitive?.booleanOrNull ?: false
-        if (ok.not()) {
-            return null
+        if (!httpUrl.host.endsWith("twitter.com") && !httpUrl.host.endsWith("x.com")) {
+            throw Exception("Unsupported Comikey external url: $externalUrl")
         }
-        val url = element["href"]?.jsonPrimitive!!.content
-        return GET(url, headers)
+        return fetchTweetPages(httpUrl)
     }
 
-    fun pageListParse(response: Response): List<Page> {
-        return Json.parseToJsonElement(response.body.string())
-            .jsonObject["readingOrder"]!!
-            .jsonArray.mapIndexed { index, element ->
-                val url = element.jsonObject["href"]!!.jsonPrimitive.content
-                Page(index, url, url)
-            }
+    private suspend fun fetchTweetPages(url: HttpUrl): List<Page> {
+        val tweetId = url.pathSegments.last()
+        val response = client.newCall(GET("https://api.fxtwitter.com/status/$tweetId", headers)).awaitSuccess()
+        val tweet = Json.parseToJsonElement(response.body.string())
+            .jsonObject["tweet"]?.jsonObject
+            ?: throw Exception("Tweet $tweetId not found")
+        val media = tweet["media"]?.jsonObject?.get("all")?.jsonArray
+            ?: throw Exception("Tweet $tweetId has no images")
+        return media.mapIndexed { index, element ->
+            val imageUrl = element.jsonObject["url"]!!.jsonPrimitive.content
+            Page(index, imageUrl, imageUrl)
+        }
     }
 }

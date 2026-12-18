@@ -4,26 +4,31 @@ import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.tachiyomi.data.track.mdlist.MdList
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.newCachelessCallWithProgress
-import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import exh.log.xLogD
 import exh.md.dto.AtHomeDto
 import exh.md.service.MangaDexService
 import exh.md.utils.MdApi
+import exh.md.utils.MdConstants
 import exh.md.utils.MdUtil
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import okhttp3.Call
+import okhttp3.Headers
+import okhttp3.OkHttpClient
 import rx.Observable
-import kotlin.reflect.full.superclasses
-import kotlin.reflect.jvm.isAccessible
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * SY-specific file
  */
 class PageHandler(
     private val service: MangaDexService,
+    private val client: OkHttpClient,
+    private val headers: Headers,
     private val mangaPlusHandler: MangaPlusHandler,
     private val comikeyHandler: ComikeyHandler,
     private val bilibiliHandler: BilibiliHandler,
@@ -33,32 +38,40 @@ class PageHandler(
     private val preferences: TrackPreferences,
     private val mdList: MdList,
 ) {
+    /** MD@Home hosts expire, so pages listed long ago need a fresh one when their images load. */
+    private val atHomeHosts = ConcurrentHashMap<String, Pair<String, Long>>()
 
-    suspend fun fetchPageList(chapter: SChapter, usePort443Only: Boolean, dataSaver: Boolean, mangadex: Source): List<Page> {
+    suspend fun fetchPageList(chapter: SChapter, usePort443Only: Boolean, dataSaver: Boolean): List<Page> {
         return withContext(Dispatchers.IO) {
+            if ((chapter.memo[MdConstants.unavailableMemoKey] as? JsonPrimitive)?.booleanOrNull == true) {
+                throw Exception("This chapter is unavailable on MangaDex")
+            }
+
             val chapterResponse = service.viewChapter(MdUtil.getChapterId(chapter.url))
 
-            if (chapterResponse.data.attributes.externalUrl != null && chapterResponse.data.attributes.pages == 0) {
+            val externalUrl = chapterResponse.data.attributes.externalUrl
+            if (externalUrl != null && chapterResponse.data.attributes.pages == 0) {
                 when {
-                    chapter.scanlator.equals("mangaplus", true) -> mangaPlusHandler.fetchPageList(
-                        chapterResponse.data.attributes.externalUrl,
+                    externalUrl.contains("mangaplus.shueisha.co.jp") ||
+                        chapter.scanlator.equals("mangaplus", true) -> mangaPlusHandler.fetchPageList(
+                        externalUrl,
                         dataSaver = dataSaver,
                     )
-                    /*chapter.scanlator.equals("comikey", true) -> comikeyHandler.fetchPageList(
-                        chapterResponse.data.attributes.externalUrl
-                    )*/
+                    chapter.scanlator.equals("comikey", true) -> comikeyHandler.fetchPageList(
+                        externalUrl,
+                    )
                     chapter.scanlator.equals("bilibili comics", true) -> bilibiliHandler.fetchPageList(
-                        chapterResponse.data.attributes.externalUrl,
+                        externalUrl,
                         chapterResponse.data.attributes.chapter.toString(),
                     )
-                    chapter.scanlator.equals("azuki manga", true) -> azukiHandler.fetchPageList(
-                        chapterResponse.data.attributes.externalUrl,
+                    chapter.scanlator?.contains("omoi", true) == true || chapter.scanlator?.contains("azuki", true) == true -> azukiHandler.fetchPageList(
+                        externalUrl,
                     )
                     chapter.scanlator.equals("mangahot", true) -> mangaHotHandler.fetchPageList(
-                        chapterResponse.data.attributes.externalUrl,
+                        externalUrl,
                     )
                     chapter.scanlator.equals("namicomi", true) -> namicomiHandler.fetchPageList(
-                        chapterResponse.data.attributes.externalUrl,
+                        externalUrl,
                         dataSaver = dataSaver,
                     )
                     else -> throw Exception("${chapter.scanlator} not supported")
@@ -70,27 +83,30 @@ class PageHandler(
                     "${MdApi.atHomeServer}/${MdUtil.getChapterId(chapter.url)}"
                 }
 
-                updateExtensionVariable(mangadex, atHomeRequestUrl)
-
                 val atHomeResponse = service.getAtHomeServer(atHomeRequestUrl)
+                atHomeHosts[atHomeRequestUrl] = atHomeResponse.baseUrl to System.currentTimeMillis()
 
                 pageListParse(atHomeRequestUrl, atHomeResponse, dataSaver)
             }
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
-    private fun updateExtensionVariable(mangadex: Source, atHomeRequestUrl: String) {
-        val mangadexSuperclass = mangadex::class.superclasses.first()
+    private suspend fun resolveAtHomeHost(page: Page): String? {
+        val parts = page.url.split(",")
+        if (parts.size != 3) return null
 
-        val helperCallable = mangadexSuperclass.members.find { it.name == "helper" } ?: return
-        helperCallable.isAccessible = true
-        val helper = helperCallable.call(mangadex) ?: return
+        val (host, atHomeUrl, fetchedAt) = parts
+        val now = System.currentTimeMillis()
+        val fetchedAtMs = fetchedAt.toLongOrNull() ?: return host
+        if (now - fetchedAtMs < hostLifespanMs) return host
 
-        val tokenTrackerCallable = helper::class.members.find { it.name == "tokenTracker" } ?: return
-        tokenTrackerCallable.isAccessible = true
-        val tokenTracker = tokenTrackerCallable.call(helper) as? HashMap<String, Long> ?: return
-        tokenTracker[atHomeRequestUrl] = System.currentTimeMillis()
+        atHomeHosts[atHomeUrl]
+            ?.takeIf { now - it.second < hostLifespanMs }
+            ?.let { return it.first }
+
+        val baseUrl = service.getAtHomeServer(atHomeUrl).baseUrl
+        atHomeHosts[atHomeUrl] = baseUrl to now
+        return baseUrl
     }
 
     private fun pageListParse(
@@ -111,11 +127,23 @@ class PageHandler(
         }
     }
 
-    fun getImageCall(page: Page, existingSize: Long): Call? {
+    suspend fun getImageCall(page: Page, existingSize: Long): Call? {
         xLogD(page.imageUrl)
         return when {
-            page.imageUrl?.contains("mangaplus", true) == true -> {
-                mangaPlusHandler.client.newCachelessCallWithProgress(GET(page.imageUrl!!), page, existingSize)
+            page.imageUrl?.startsWith("/data") == true -> {
+                val host = resolveAtHomeHost(page) ?: return null
+                client.newCachelessCallWithProgress(GET("$host${page.imageUrl}", headers), page, existingSize)
+            }
+            page.imageUrl?.contains("mangaplus", true) == true ||
+                page.imageUrl?.contains("tokyo-cdn", true) == true -> {
+                val imageHeaders = Headers.Builder()
+                    .add("Plus-Vw-Token", page.url)
+                    .build()
+                mangaPlusHandler.client.newCachelessCallWithProgress(
+                    GET(page.imageUrl!!, imageHeaders),
+                    page,
+                    existingSize,
+                )
             }
             page.imageUrl?.contains("comikey", true) == true -> {
                 comikeyHandler.client.newCachelessCallWithProgress(GET(page.imageUrl!!, comikeyHandler.headers), page, existingSize)
@@ -150,7 +178,15 @@ class PageHandler(
             page.url.contains("/bfs/comic/") -> {
                 bilibiliHandler.getImageUrl(page)
             }
+            page.imageUrl?.startsWith("/data") == true -> {
+                val host = resolveAtHomeHost(page)
+                if (host != null) "$host${page.imageUrl}" else superMethod(page)
+            }
             else -> superMethod(page)
         }
+    }
+
+    companion object {
+        private const val hostLifespanMs = 5 * 60 * 1000L
     }
 }

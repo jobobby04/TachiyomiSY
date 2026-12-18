@@ -11,7 +11,6 @@ import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.data.database.models.Track
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.mdlist.MdList
-import eu.kanade.tachiyomi.network.asObservableSuccess
 import eu.kanade.tachiyomi.network.awaitSuccess
 import eu.kanade.tachiyomi.source.model.MangasPage
 import eu.kanade.tachiyomi.source.model.MetadataMangasPage
@@ -44,6 +43,7 @@ import exh.md.service.MangaDexService
 import exh.md.service.SimilarService
 import exh.md.utils.FollowStatus
 import exh.md.utils.MdApi
+import exh.md.utils.MdConstants
 import exh.md.utils.MdLang
 import exh.md.utils.MdUtil
 import exh.metadata.metadata.MangaDexSearchMetadata
@@ -87,6 +87,9 @@ class MangaDex(
         MdLang.fromExt(lang) ?: MdLang.ENGLISH
     }
 
+    private val mdLangCode: String
+        get() = if (lang == ALL_LANGUAGES) ALL_LANGUAGES else mdLang.lang
+
     override val matchingHosts: List<String> = listOf("mangadex.org", "www.mangadex.org")
 
     val mdList: MdList by lazy { trackerManager.mdList }
@@ -114,9 +117,21 @@ class MangaDex(
     private fun blockedUploaders() = sourcePreferences.getString(getBlockedUploaderPrefKey(mdLang.lang), "").orEmpty()
     private fun coverQuality() = sourcePreferences.getString(getCoverQualityPrefKey(mdLang.lang), "").orEmpty()
     private fun tryUsingFirstVolumeCover() = sourcePreferences.getBoolean(getTryUsingFirstVolumeCoverKey(mdLang.lang), false)
-    private fun altTitlesInDesc() = sourcePreferences.getBoolean(getAltTitlesInDescKey(mdLang.lang), false)
-    private fun finalChapterInDesc() = sourcePreferences.getBoolean(getFinalChapterInDescPrefKey(mdLang.lang), false)
+    private fun altTitlesInDesc() = true
+    private fun finalChapterInDesc() = true
     private fun preferExtensionLangTitle() = sourcePreferences.getBoolean(getPreferExtensionLangTitlePrefKey(mdLang.extLang), true)
+    private fun titleRomanized() = sourcePreferences.getString(getPreferredTitlePrefKey(mdLang.lang), "extension") == "romanized"
+    private fun includeUnavailable() = sourcePreferences.getBoolean(getIncludeUnavailablePrefKey(mdLang.lang), false)
+    private fun contentRatings(): List<String> {
+        val level = sourcePreferences.getString(getContentRatingPrefKey(mdLang.lang), "erotica").orEmpty()
+        return allContentRatings.take(allContentRatings.indexOf(level) + 1)
+    }
+
+    private fun originalLanguages(): List<String> {
+        val languages = sourcePreferences.getStringSet(getOriginalLanguagePrefKey(mdLang.lang), emptySet()).orEmpty()
+        // dex has zh and zh-hk for chinese manhua
+        return if ("zh" in languages) languages.toList() + "zh-hk" else languages.toList()
+    }
 
     private val mangadexService by lazy {
         MangaDexService(client, headers)
@@ -131,19 +146,20 @@ class MangaDex(
         ApiMangaParser(
             context,
             mdLang.lang,
+            lang == ALL_LANGUAGES,
         )
     }
     private val followsHandler by lazy {
         FollowsHandler(mdLang.lang, mangadexAuthService)
     }
     private val mangaHandler by lazy {
-        MangaHandler(mdLang.lang, mangadexService, apiMangaParser)
+        MangaHandler(mdLang.lang, lang == ALL_LANGUAGES, mangadexService, apiMangaParser)
     }
     private val similarHandler by lazy {
         SimilarHandler(mdLang.lang, mangadexService, similarService)
     }
     private val mangaPlusHandler by lazy {
-        MangaPlusHandler(network.client, json)
+        MangaPlusHandler(network.client, json, mdLang.lang)
     }
     private val comikeyHandler by lazy {
         ComikeyHandler(network.client, network.defaultUserAgentProvider())
@@ -163,6 +179,8 @@ class MangaDex(
     private val pageHandler by lazy {
         PageHandler(
             mangadexService,
+            client,
+            headers,
             mangaPlusHandler,
             comikeyHandler,
             bilibiliHandler,
@@ -197,26 +215,51 @@ class MangaDex(
     }
 
     @Deprecated("Use the non-RxJava API instead", replaceWith = ReplaceWith("getLatestUpdates"))
-    override fun fetchLatestUpdates(page: Int): Observable<MangasPage> {
-        val request = delegate.latestUpdatesRequest(page)
-        val url = request.url.newBuilder()
-            .removeAllQueryParameters("includeFutureUpdates")
-            .build()
-        return client.newCall(request.newBuilder().url(url).build())
-            .asObservableSuccess()
-            .map { response ->
-                delegate.latestUpdatesParse(response)
-            }
-    }
+    override fun fetchLatestUpdates(page: Int): Observable<MangasPage> = runAsObservable { getLatestUpdates(page) }
 
     override suspend fun getLatestUpdates(page: Int): MangasPage {
-        val request = delegate.latestUpdatesRequest(page)
-        val url = request.url.newBuilder()
-            .removeAllQueryParameters("includeFutureUpdates")
-            .build()
+        // The extension builds its latest request internally now, so build it here the way it did:
+        // no includeFutureUpdates, as the delegate used to strip it from the extension's request
+        val contentRatings = contentRatings()
+        val chapters = mangadexService.latestUpdates(
+            page,
+            if (lang == ALL_LANGUAGES) null else mdLang.lang,
+            contentRatings,
+            originalLanguages(),
+            blockedGroups(),
+            blockedUploaders(),
+        )
+        val hasNextPage = chapters.offset + chapters.limit < chapters.total
+        val mangaIds = chapters.data
+            .flatMap { it.relationships }
+            .filter { it.type == MdConstants.Types.manga }
+            .map { it.id }
+            .distinct()
 
-        val response = client.newCall(request.newBuilder().url(url).build()).awaitSuccess()
-        return delegate.latestUpdatesParse(response)
+        if (mangaIds.isEmpty()) {
+            return MangasPage(emptyList(), hasNextPage)
+        }
+
+        val mangaById = mangadexService.viewMangas(mangaIds, contentRatings).data.associateBy { it.id }
+        val mangaList = mangaIds.mapNotNull { mangaById[it] }
+        val firstVolumeCovers = if (tryUsingFirstVolumeCover()) {
+            runCatching { mangadexService.fetchFirstVolumeCovers(mangaList) }.getOrNull().orEmpty()
+        } else {
+            emptyMap()
+        }
+        return MangasPage(
+            mangaList.map {
+                MdUtil.createMangaEntry(
+                    it,
+                    mdLangCode,
+                    coverQuality(),
+                    preferExtensionLangTitle(),
+                    titleRomanized(),
+                    firstVolumeCovers[it.id],
+                )
+            },
+            hasNextPage,
+        )
     }
 
     override val overridesMangaDetails = true
@@ -231,21 +274,22 @@ class MangaDex(
             altTitlesInDesc(),
             finalChapterInDesc(),
             preferExtensionLangTitle(),
+            titleRomanized(),
         )
     }
 
     @Deprecated("Use the 1.x API instead", replaceWith = ReplaceWith("getChapterList"))
     override fun fetchChapterList(manga: SManga): Observable<List<SChapter>> {
-        return mangaHandler.fetchChapterListObservable(manga, blockedGroups(), blockedUploaders())
+        return mangaHandler.fetchChapterListObservable(manga, blockedGroups(), blockedUploaders(), includeUnavailable())
     }
 
     @Deprecated("Use the 1.x API instead", replaceWith = ReplaceWith("getPageList"))
     override fun fetchPageList(chapter: SChapter): Observable<List<Page>> {
-        return runAsObservable { pageHandler.fetchPageList(chapter, usePort443Only(), dataSaver(), delegate) }
+        return runAsObservable { pageHandler.fetchPageList(chapter, usePort443Only(), dataSaver()) }
     }
 
     override suspend fun getPageList(chapter: SChapter): List<Page> {
-        return pageHandler.fetchPageList(chapter, usePort443Only(), dataSaver(), delegate)
+        return pageHandler.fetchPageList(chapter, usePort443Only(), dataSaver())
     }
 
     @OptIn(InternalCoroutinesApi::class)
@@ -290,6 +334,7 @@ class MangaDex(
             altTitlesInDesc(),
             finalChapterInDesc(),
             preferExtensionLangTitle(),
+            titleRomanized(),
         )
     }
 
@@ -365,10 +410,15 @@ class MangaDex(
             altTitlesInDesc(),
             finalChapterInDesc(),
             preferExtensionLangTitle(),
+            titleRomanized(),
         )
     }
 
     companion object {
+        const val ALL_LANGUAGES = "all"
+
+        val allContentRatings = listOf("safe", "suggestive", "erotica", "pornographic")
+
         val MANGADEX_SOURCE_IDS = listOf(
             6404943692147160087L, // all
             4638673959522768501L, // af
@@ -464,19 +514,29 @@ class MangaDex(
             return "${tryUsingFirstVolumeCoverPref}_$dexLang"
         }
 
-        private const val altTitlesInDescPref = "altTitlesInDesc"
-        fun getAltTitlesInDescKey(dexLang: String): String {
-            return "${altTitlesInDescPref}_$dexLang"
-        }
-
-        private const val finalChapterInDescPref = "finalChapterInDesc"
-        fun getFinalChapterInDescPrefKey(dexLang: String): String {
-            return "${finalChapterInDescPref}_$dexLang"
-        }
-
         private const val preferExtensionLangTitlePref = "preferExtensionLangTitle"
         fun getPreferExtensionLangTitlePrefKey(dexLang: String): String {
             return "${preferExtensionLangTitlePref}_$dexLang"
+        }
+
+        private const val preferredTitlePref = "preferredTitle"
+        fun getPreferredTitlePrefKey(dexLang: String): String {
+            return "${preferredTitlePref}_$dexLang"
+        }
+
+        private const val includeUnavailablePref = "includeUnavailable"
+        fun getIncludeUnavailablePrefKey(dexLang: String): String {
+            return "${includeUnavailablePref}_$dexLang"
+        }
+
+        private const val contentRatingPref = "contentRatingLevel"
+        fun getContentRatingPrefKey(dexLang: String): String {
+            return "${contentRatingPref}_$dexLang"
+        }
+
+        private const val originalLanguagePref = "originalLanguage"
+        fun getOriginalLanguagePrefKey(dexLang: String): String {
+            return "${originalLanguagePref}_$dexLang"
         }
     }
 }

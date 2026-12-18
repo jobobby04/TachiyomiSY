@@ -19,7 +19,51 @@ object MdConstants {
         const val coverArt = "cover_art"
         const val manga = "manga"
         const val scanlator = "scanlation_group"
+        const val user = "user"
     }
+
+    /** "No group" left over from MDv3, kept out of scanlator credits. */
+    const val noGroupLeftoverId = "00e03853-1b96-4f41-9542-c71b8692033b"
+
+    const val unavailableMemoKey = "unavailable"
+
+    /** Order of related manga by relation type; unlisted types go last. */
+    val relatedMangaOrder = listOf(
+        "main_story",
+        "prequel",
+        "sequel",
+        "side_story",
+        "spin_off",
+        "alternate_story",
+        "alternate_version",
+        "adapted_from",
+        "based_on",
+        "preserialization",
+        "serialization",
+        "colored",
+        "monochrome",
+        "same_franchise",
+        "shared_universe",
+        "doujinshi",
+    )
+
+    const val relatedMangaLimit = 100
+
+    const val oneshotTagId = "0234a31e-a729-4e28-9d6a-3f87c4966b9e"
+    const val anthologyTagId = "51d83883-4103-437c-b4b1-731cb73d786c"
+
+    /** MD tag groups in display order; tags outside these groups are dropped. */
+    val tagGroupOrder = listOf("content", "format", "genre", "theme")
+
+    // Commented-out groups have native handler support for their external chapters.
+    val defaultBlockedGroups = listOf(
+        // "5fed0576-8b94-4f9a-b6a7-08eecd69800d", // Azuki (Omoi)
+        // "06a9fecb-b608-4f19-b93c-7caab06b7f44", // Bilibili
+        // "8d8ecf83-8d42-4f8c-add8-60963f9f28d9", // Comikey
+        "caa63201-4a17-4b7f-95ff-ed884a2b7e60", // INKR
+        // "319c1b10-cbd0-4f55-a46e-c4ee17e65139", // Manga Hot
+        // "4f1de6a2-f0c5-4ac5-bce5-02c7dbb67deb", // MANGA Plus
+    )
 
     val mdAtHomeTokenLifespan = 5.minutes.inWholeMilliseconds
 

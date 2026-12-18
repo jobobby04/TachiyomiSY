@@ -53,9 +53,14 @@ class MdUtil {
 
         private const val scanlatorSeparator = " & "
 
-        val markdownLinksRegex = "\\[([^]]+)]\\(([^)]+)\\)".toRegex()
-        val markdownItalicBoldRegex = "\\*+\\s*([^*]*)\\s*\\*+".toRegex()
-        val markdownItalicRegex = "_+\\s*([^_]*)\\s*_+".toRegex()
+        val htmlTagRegex = Regex("<(?!https?://)")
+
+        val romanizedLangCodes = mapOf(
+            "ja" to "ja-ro",
+            "ko" to "ko-ro",
+            "zh" to "zh-ro",
+            "zh-hk" to "zh-ro",
+        )
 
         fun buildMangaUrl(mangaUuid: String): String {
             return "/manga/$mangaUuid"
@@ -68,10 +73,7 @@ class MdUtil {
 
         fun cleanDescription(string: String): String {
             return Parser.unescapeEntities(string, false)
-                .substringBefore("\n---")
-                .replace(markdownLinksRegex, "$1")
-                .replace(markdownItalicBoldRegex, "$1")
-                .replace(markdownItalicRegex, "$1")
+                .replace(htmlTagRegex, "\\<")
                 .trim()
         }
 
@@ -85,24 +87,44 @@ class MdUtil {
         fun parseDate(dateAsString: String): Long =
             dateFormatter.parse(dateAsString)?.time ?: 0
 
-        fun createMangaEntry(json: MangaDataDto, lang: String): SManga {
-            return SManga(
-                url = buildMangaUrl(json.id),
-                title = getTitleFromManga(json.attributes, lang, true),
-                thumbnail_url = json.relationships
+        fun createMangaEntry(
+            json: MangaDataDto,
+            lang: String,
+            coverQuality: String = "",
+            preferExtensionLangTitle: Boolean = true,
+            romanized: Boolean = false,
+            firstVolumeCover: String? = null,
+        ): SManga {
+            val coverFileName = firstVolumeCover
+                ?: json.relationships
                     .firstOrNull { relationshipDto -> relationshipDto.type == MdConstants.Types.coverArt }
                     ?.attributes
                     ?.fileName
-                    ?.let { coverFileName ->
-                        cdnCoverUrl(json.id, coverFileName)
-                    }.orEmpty(),
+            return SManga(
+                url = buildMangaUrl(json.id),
+                title = getTitleFromManga(json.attributes, lang, preferExtensionLangTitle, romanized),
+                thumbnail_url = coverFileName
+                    ?.let { fileName -> cdnCoverUrl(json.id, "$fileName$coverQuality") }
+                    .orEmpty(),
             )
         }
 
-        fun getTitleFromManga(json: MangaAttributesDto, lang: String, preferExtensionLangTitle: Boolean): String {
+        fun getTitleFromManga(
+            json: MangaAttributesDto,
+            lang: String,
+            preferExtensionLangTitle: Boolean,
+            romanized: Boolean = false,
+        ): String {
             val titleMap = json.title.asMdMap<String>()
             val altTitles = json.altTitles
             val originalLang = json.originalLanguage
+
+            if (romanized) {
+                romanizedLangCodes[originalLang]?.let { code ->
+                    val romanizedTitle = titleMap[code] ?: findTitleInMaps(code, titleMap, altTitles)
+                    if (romanizedTitle != null) return romanizedTitle
+                }
+            }
 
             titleMap[lang]?.let { return it }
 
@@ -125,15 +147,8 @@ class MdUtil {
                 ?: ""
         }
 
-        fun getFromLangMap(langMap: Map<String, String>, currentLang: String, originalLanguage: String): String? {
-            return langMap[currentLang]
-                ?: langMap["en"]
-                ?: if (originalLanguage == "ja") {
-                    langMap["ja-ro"]
-                        ?: langMap["jp-ro"]
-                } else {
-                    null
-                }
+        fun getFromLangMap(langMap: Map<String, String>, currentLang: String): String? {
+            return langMap[currentLang] ?: langMap["en"]
         }
 
         fun findTitleInMaps(

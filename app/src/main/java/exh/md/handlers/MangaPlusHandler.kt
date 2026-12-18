@@ -20,7 +20,15 @@ import java.util.UUID
 /**
  * SY-specific file
  */
-class MangaPlusHandler(currentClient: OkHttpClient, private val json: Json) {
+class MangaPlusHandler(currentClient: OkHttpClient, private val json: Json, lang: String) {
+
+    private val clang = when (lang.lowercase()) {
+        "es" -> "esp"
+        "fr" -> "fra"
+        "id" -> "ind"
+        "pt-br" -> "ptb"
+        else -> "eng"
+    }
 
     val headers = Headers.Builder()
         .add("Origin", WEB_URL)
@@ -44,7 +52,7 @@ class MangaPlusHandler(currentClient: OkHttpClient, private val json: Json) {
             .set("Referer", "$WEB_URL/viewer/$chapterId")
             .build()
 
-        val url = "$API_URL/manga_viewer".toHttpUrl().newBuilder()
+        val url = "$API_URL/manga_viewer_v3".toHttpUrl().newBuilder()
             .addQueryParameter("chapter_id", chapterId)
             .addQueryParameter("split", "yes")
             .addQueryParameter(
@@ -55,7 +63,7 @@ class MangaPlusHandler(currentClient: OkHttpClient, private val json: Json) {
                     "super_high"
                 },
             )
-            .addQueryParameter("format", "json")
+            .addQueryParameter("clang", clang)
             .toString()
 
         return GET(url, newHeaders)
@@ -68,13 +76,14 @@ class MangaPlusHandler(currentClient: OkHttpClient, private val json: Json) {
             throw Exception("error getting images")
         }
 
-        val referer = response.request.header("Referer")!!
+        val viewer = result.success.mangaViewer!!
+        val viewToken = viewer.viewToken.orEmpty()
 
-        return result.success.mangaViewer!!.pages
+        return viewer.pages
             .mapNotNull(MangaPlusPage::mangaPage)
             .mapIndexed { i, page ->
                 val encryptionKey = if (page.encryptionKey == null) "" else "#${page.encryptionKey}"
-                Page(i, referer, page.imageUrl + encryptionKey)
+                Page(i, viewToken, page.imageUrl + encryptionKey)
             }
     }
 

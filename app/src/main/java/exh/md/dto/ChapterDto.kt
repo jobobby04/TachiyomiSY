@@ -40,7 +40,15 @@ data class ChapterAttributesDto(
     val updatedAt: String,
     val publishAt: String,
     val readableAt: String,
-)
+    val isUnavailable: Boolean = false,
+) {
+    /**
+     * An external chapter without pages, or one whose single page was replaced after it was
+     * readable with a notice that the chapter was removed.
+     */
+    val isInvalid: Boolean
+        get() = externalUrl != null && (pages == 0 || (pages == 1 && updatedAt != readableAt))
+}
 
 @Serializable
 data class GroupListDto(

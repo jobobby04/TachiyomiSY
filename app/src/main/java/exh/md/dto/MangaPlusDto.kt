@@ -16,7 +16,7 @@ data class SuccessResult(
 )
 
 @Serializable
-data class MangaViewer(val pages: List<MangaPlusPage> = emptyList())
+data class MangaViewer(val pages: List<MangaPlusPage> = emptyList(), val viewToken: String? = null)
 
 @Serializable
 data class MangaPlusPage(val mangaPage: MangaPage? = null)
