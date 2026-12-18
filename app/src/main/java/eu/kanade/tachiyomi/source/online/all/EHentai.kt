@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.core.net.toUri
+import ca.mpreg.imagedecoder.ImageDecoder
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
@@ -1344,8 +1345,18 @@ class EHentai(
                 if (!response.isSuccessful) {
                     return response
                 }
-                val bitmap = BitmapFactory.decodeStream(response.body.byteStream())
-                    ?: throw IOException("Null bitmap($thumbnailPreview)")
+                val bitmap = try {
+                    response.body.use { body ->
+                        ImageDecoder.open(body.byteStream()).use {
+                            it.decodeToBitmap()
+                        }
+                    }
+                } catch (e: Exception) {
+                    if (e is IOException) throw e
+
+                    throw IOException(e)
+                }
+
                 synchronized(decodedSheets) { decodedSheets[thumbnailPreview.imageUrl] = bitmap }
                 return response.newBuilder().body(cropToJpegBody(bitmap, thumbnailPreview)).build()
             }
