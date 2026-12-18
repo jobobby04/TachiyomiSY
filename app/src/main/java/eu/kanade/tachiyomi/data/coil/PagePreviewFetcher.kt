@@ -95,12 +95,14 @@ class PagePreviewFetcher(
                 // Read from page preview cache after page preview updated
                 val responsePagePreviewCache = writeResponseToPagePreviewCache(response)
                 if (responsePagePreviewCache != null) {
+                    response.close()
                     return fileLoader(responsePagePreviewCache)
                 }
 
                 // Read from disk cache
                 snapshot = writeToDiskCache(response)
                 if (snapshot != null) {
+                    response.close()
                     return SourceFetchResult(
                         source = snapshot.toImageSource(),
                         mimeType = "image/*",

@@ -80,7 +80,7 @@ class MangaDexLoginHelper(
                         .build(),
                     body = formBody,
                 ),
-            ).awaitSuccess()
+            ).awaitSuccess().close()
             mdList.logout()
         }.exceptionOrNull()
 
