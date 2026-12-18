@@ -39,7 +39,13 @@ class PagerItems(
     private var subItems: List<ReaderItem> = emptyList()
 
     /** Page used to start the shifted pages */
-    var pageToShift: ReaderPage? = null
+    private var pageToShift: ReaderPage? = null
+
+    /**
+     * Page kept first in its pair. The pager is on the first page of a pair, so it would otherwise end up on the page
+     * before this one.
+     */
+    private var pairStart: ReaderPage? = null
 
     /** Variables used to check if config of the pages have changed */
     private var shifted = config.shiftDoublePage
@@ -96,6 +102,13 @@ class PagerItems(
         // Pairs are made from items in reading order and reversed after, and the pairing finds where to go instead
         subItems = newItems.filterIsInstance<ReaderItem>()
 
+        // The other chapters aren't shifted for it
+        if (pairStart != null && pairStart?.chapter != currentChapter) {
+            pairStart = null
+            config.shiftDoublePage = false
+            shifted = false
+        }
+
         var useSecondPage = false
         if (shifted != config.shiftDoublePage || (doubledUp != config.doublePages && doubledUp)) {
             if (shifted && (doubledUp == config.doublePages)) {
@@ -150,6 +163,22 @@ class PagerItems(
     // SY -->
 
     /**
+     * Shifts the pages from [page] on, when they are shifted.
+     */
+    fun shiftFrom(page: ReaderPage?) {
+        pageToShift = page
+        pairStart = null
+    }
+
+    /**
+     * Shifts the pages of its chapter so that [page] is the first of its pair, until they are shifted from elsewhere.
+     */
+    fun startPairAt(page: ReaderPage?) {
+        pageToShift = page
+        pairStart = page
+    }
+
+    /**
      * Pairs the pages again around the one at [currentPosition], for a page that turned out to be wide or isolated.
      * Returns where the pager must go next.
      */
@@ -159,10 +188,25 @@ class PagerItems(
         val oldFirstPage = oldCurrent?.first as? ReaderPage
         val oldPage = oldSecondPage ?: oldFirstPage
 
-        return setJoinedItems(
-            currentPosition,
-            oldSecondPage == current || (current.index + 1) < (oldPage?.index ?: 0),
-        )
+        val isSecondPageCurrent = oldSecondPage == current || (current.index + 1) < (oldPage?.index ?: 0)
+        val isPairStart = oldFirstPage != null && oldFirstPage == pairStart
+        return setJoinedItems(currentPosition, useSecondPage = isSecondPageCurrent && !isPairStart)
+    }
+
+    /**
+     * Shifts the pages if [pairStart] would be the second of its pair otherwise. Pairs start over after a full page,
+     * so this can change as full pages are found.
+     */
+    private fun alignToPairStart() {
+        val start = pairStart ?: return
+        val startIndex = subItems.indexOf(start)
+        if (startIndex == -1) return
+
+        val pagesToPairBefore = subItems.take(startIndex).takeLastWhile {
+            it is ReaderPage && it.chapter.chapter.id == start.chapter.chapter.id && !it.fullPage
+        }
+        config.shiftDoublePage = pagesToPairBefore.size % 2 != 0
+        shifted = config.shiftDoublePage
     }
 
     /**
@@ -180,6 +224,8 @@ class PagerItems(
             }
             joinedItems = subItems.map { Pair(it, null) }.let { if (isReversed) it.reversed() else it }
         } else {
+            alignToPairStart()
+
             val pagedItems = mutableListOf<MutableList<ReaderPage?>>()
             val otherItems = mutableListOf<ReaderItem>()
             pagedItems.add(mutableListOf())
@@ -209,7 +255,7 @@ class PagerItems(
                 items.forEach { it?.shiftedPage = false }
 
                 // Step 3: If pages have been shifted,
-                if (config.shiftDoublePage) {
+                if (config.shiftDoublePage && (pairStart == null || pairStart in items)) {
                     val index = items.indexOf(pageToShift)
                     // Go from the current page and work your way back to the first page,
                     // or the first page that's a full page.

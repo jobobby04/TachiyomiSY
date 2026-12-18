@@ -261,6 +261,11 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
         val forceTransition =
             general.alwaysShowChapterTransition ||
                 adapter.items.getOrNull(pager.currentItem) is ChapterTransition
+
+        if (pager.isGone) {
+            val pages = chapters.currChapter.pages
+            pagerItems.startPairAt(pages?.get(min(chapters.currChapter.requestedPage, pages.lastIndex)))
+        }
         // SY <--
         adapter.setChapters(chapters, forceTransition)
 
@@ -367,8 +372,15 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
         setChaptersInternal(chapters)
     }
 
-    fun updateShifting(page: ReaderPage? = null) {
-        pagerItems.pageToShift = page ?: pagerItems.joinedItems.getOrNull(pager.currentItem)?.first as? ReaderPage
+    private val firstCurrentPage: ReaderPage?
+        get() = pagerItems.joinedItems.getOrNull(pager.currentItem)?.first as? ReaderPage
+
+    fun updateShifting() {
+        pagerItems.shiftFrom(firstCurrentPage)
+    }
+
+    fun startPairAtCurrentPage() {
+        pagerItems.startPairAt(firstCurrentPage)
     }
 
     fun splitDoublePages(currentPage: ReaderPage) {
