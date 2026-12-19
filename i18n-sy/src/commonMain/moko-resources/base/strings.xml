@@ -444,6 +444,7 @@ When this option is disabled, the gestures still work the same way, but those in
 
     <!-- Migration -->
     <string name="migration">Migration</string>
+    <string name="custom_manga_info">Custom manga info</string>
 
     <!-- Bulk recommendation search -->
     <string name="rec_hide_library_entries">Hide entries in library</string>

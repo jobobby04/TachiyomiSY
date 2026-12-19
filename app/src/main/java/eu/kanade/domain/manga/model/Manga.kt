@@ -79,6 +79,18 @@ fun Manga.hasCustomCover(coverCache: CoverCache): Boolean {
     return coverCache.hasCustomCover(id)
 }
 
+// SY -->
+fun Manga.hasCustomInfo(): Boolean {
+    return userTitle != null ||
+        userAuthor != null ||
+        userArtist != null ||
+        userThumbnailUrl != null ||
+        userDescription != null ||
+        userGenre != null ||
+        userStatus != null
+}
+// SY <--
+
 /**
  * Creates a ComicInfo instance based on the manga and chapter metadata.
  */

@@ -3,6 +3,7 @@ package mihon.domain.migration.usecases
 import dev.zacsweers.metro.Inject
 import eu.kanade.domain.manga.interactor.UpdateManga
 import eu.kanade.domain.manga.model.hasCustomCover
+import eu.kanade.domain.manga.model.hasCustomInfo
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
@@ -23,6 +24,7 @@ import tachiyomi.domain.history.interactor.GetHistory
 import tachiyomi.domain.history.interactor.UpsertHistory
 import tachiyomi.domain.history.model.HistoryUpdate
 import tachiyomi.domain.history.model.toHistoryUpdate
+import tachiyomi.domain.manga.interactor.SetMangaUserInfo
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.MangaUpdate
 import tachiyomi.domain.source.service.SourceManager
@@ -51,6 +53,9 @@ class MigrateMangaUseCase(
     private val getTracks: GetTracks,
     private val upsertTrack: UpsertTrack,
     private val coverCache: CoverCache,
+    // SY -->
+    private val setMangaUserInfo: SetMangaUserInfo,
+    // SY <--
     private val updateMangaFromRemote: UpdateMangaFromRemote,
 ) {
     private val enhancedServices by lazy { trackerManager.trackers.filterIsInstance<EnhancedTracker>() }
@@ -160,12 +165,28 @@ class MigrateMangaUseCase(
                 scope.launch { downloadManager.deleteManga(current, currentSource) }
             }
 
-            // Update custom cover (recheck if custom cover exists)
-            if (MigrationFlag.CUSTOM_COVER in flags && current.hasCustomCover(coverCache)) {
-                coverCache.getCustomCoverFile(current.id).inputStream().use {
-                    coverCache.setCustomCoverToCache(target, it)
+            // SY -->
+            // Update custom cover and custom manga info (recheck if they exist)
+            if (MigrationFlag.CUSTOM_MANGA_INFO in flags) {
+                if (current.hasCustomCover(coverCache)) {
+                    coverCache.getCustomCoverFile(current.id).inputStream().use {
+                        coverCache.setCustomCoverToCache(target, it)
+                    }
+                }
+                if (current.hasCustomInfo()) {
+                    setMangaUserInfo.set(
+                        mangaId = target.id,
+                        title = current.userTitle,
+                        author = current.userAuthor,
+                        artist = current.userArtist,
+                        thumbnailUrl = current.userThumbnailUrl,
+                        description = current.userDescription,
+                        genre = current.userGenre,
+                        status = current.userStatus,
+                    )
                 }
             }
+            // SY <--
 
             val currentMangaUpdate = MangaUpdate(current.id) {
                 favoriteAt = null
