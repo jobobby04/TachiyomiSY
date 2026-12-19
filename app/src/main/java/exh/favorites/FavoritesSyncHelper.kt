@@ -153,6 +153,10 @@ class FavoritesSyncHelper(
             status.value = FavoritesSyncStatus.Cancelled
             syncJob = null
             throw e
+        } catch (e: EHentai.NotLoggedInException) {
+            status.value = FavoritesSyncStatus.SyncError.NotLoggedInSyncError
+            logger.w(context.stringResource(SYMR.strings.please_login), e)
+            return
         } catch (e: Exception) {
             status.value = FavoritesSyncStatus.SyncError.FailedToFetchFavorites
             logger.e(context.stringResource(SYMR.strings.favorites_sync_could_not_fetch), e)

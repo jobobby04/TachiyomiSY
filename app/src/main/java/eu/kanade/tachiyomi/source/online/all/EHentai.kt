@@ -828,6 +828,11 @@ class EHentai(
             }
             val doc = response2.asJsoup()
 
+            // Invalid cookies answer with an empty body, which would parse as zero favorites and wipe the sync checkpoint
+            if (doc.selectFirst(".fp") == null) {
+                throw NotLoggedInException()
+            }
+
             // Parse favorites
             val parsed = extendedGenericMangaParse(doc)
             result += parsed.first
@@ -1100,6 +1105,8 @@ class EHentai(
     }
 
     class GalleryNotFoundException(cause: Throwable) : RuntimeException("Gallery not found!", cause)
+
+    class NotLoggedInException : RuntimeException("Not logged in — the ExHentai cookies are invalid or expired")
 
     // === URL IMPORT STUFF
 
