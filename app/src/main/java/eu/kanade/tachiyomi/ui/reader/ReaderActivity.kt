@@ -1086,21 +1086,14 @@ class ReaderActivity : BaseActivity() {
 
     fun reloadChapters(doublePages: Boolean, force: Boolean = false) {
         val viewer = this.viewer as? PagerViewer ?: return
-        viewer.updateShifting()
         if (!force && viewer.config.autoDoublePages) {
             setDoublePageMode(viewer)
         } else {
             viewer.config.doublePages = doublePages
             viewModel.setDoublePages(viewer.config.doublePages)
         }
-        val currentChapter = viewModel.state.value.currentChapter
-        if (doublePages) {
-            // If we're moving from singe to double, we want the current page to be the first page
-            val currentPage = viewModel.state.value.currentPage
-            viewer.config.shiftDoublePage = (
-                currentPage + (currentChapter?.pages?.take(currentPage)?.count { it.fullPage || it.isolatedPage } ?: 0)
-                ) % 2 != 0
-        }
+        // If we're moving from single to double, we want the current page to be the first page
+        viewer.startPairAtCurrentPage()
         viewModel.state.value.viewerChapters?.let {
             viewer.setChaptersDoubleShift(it)
         }
@@ -1157,11 +1150,8 @@ class ReaderActivity : BaseActivity() {
         viewerFlow.value = newViewer
 
         // SY -->
-        if (newViewer is PagerViewer) {
-            if (readerPreferences.pageLayout.get() == PagerConfig.PageLayout.AUTOMATIC) {
-                setDoublePageMode(newViewer)
-            }
-            viewModel.state.value.lastShiftDoubleState?.let { newViewer.config.shiftDoublePage = it }
+        if (newViewer is PagerViewer && readerPreferences.pageLayout.get() == PagerConfig.PageLayout.AUTOMATIC) {
+            setDoublePageMode(newViewer)
         }
 
         val manga = viewModel.state.value.manga
@@ -1233,28 +1223,6 @@ class ReaderActivity : BaseActivity() {
      */
     private fun setChapters(viewerChapters: ViewerChapters) {
         isLoadingViewer = false
-        // SY -->
-        val state = viewModel.state.value
-        if (state.indexChapterToShift != null && state.indexPageToShift != null) {
-            viewerChapters.currChapter.pages?.find {
-                it.index == state.indexPageToShift && it.chapter.chapter.id == state.indexChapterToShift
-            }?.let {
-                (viewer as? PagerViewer)?.updateShifting(it)
-            }
-            viewModel.setIndexChapterToShift(null)
-            viewModel.setIndexPageToShift(null)
-        } else if (state.lastShiftDoubleState != null) {
-            val currentChapter = viewerChapters.currChapter
-            (viewer as? PagerViewer)?.config?.shiftDoublePage = (
-                currentChapter.requestedPage +
-                    (
-                        currentChapter.pages?.take(currentChapter.requestedPage)
-                            ?.count { it.fullPage || it.isolatedPage } ?: 0
-                        )
-                ) % 2 != 0
-        }
-        // SY <--
-
         viewer?.setChapters(viewerChapters)
 
         lifecycleScope.launch(Dispatchers.IO) {
