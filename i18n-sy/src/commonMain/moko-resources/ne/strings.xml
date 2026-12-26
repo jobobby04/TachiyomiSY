@@ -99,4 +99,7 @@
     <string name="settings_profile_note_message">एपले अब E-Hentai र ExHentai मा एप प्रदर्शन सुधार गर्न नयाँ सेटिंग्स प्रोफाइल थप्नेछ। कृपया दुबै साइटमा तीन भन्दा कम प्रोफाइलहरू भएको सुनिश्चित गर्नुहोस्।\n\nयदि तपाईंलाई सेटिङ प्रोफाइलहरू के हुन् भन्ने थाहा छैन भने, त्यसले सायद केही फरक पार्दैन, केवल \'ठीक छ\' मा थिच्नुहोस्।</string>
     <string name="eh_settings_configuration_failed_message">कन्फिगरेसन प्रक्रियाको क्रममा त्रुटि भयो: %1$s</string>
     <string name="action_stop">रोक्नुहोस्</string>
+    <string name="custom_igneous_cookie">कस्टम इग्नियस कुकी</string>
+    <string name="custom_igneous_cookie_message">केही प्रयोगकर्ताहरूले सामान्य तरिकाले ExHentai प्रयोग (एक्सेस) गर्न सक्दैनन् र विशेष इग्नियस कुकी भ्यालु पठाउनु पर्छ; यो विकल्प ती प्रयोगकर्ताहरूका लागि हो।</string>
+    <string name="developer_tools">डेभेलपर टूल्स</string>
 </resources>

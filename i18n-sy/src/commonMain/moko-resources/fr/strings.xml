@@ -580,4 +580,12 @@
     <string name="file_extension">Extension du fichier</string>
     <string name="base_url">URL de base</string>
     <string name="final_chapter">Chapitre final</string>
+    <string name="entry_description">Description</string>
+    <string name="entry_tags">Étiquettes</string>
+    <string name="source_value_hint">Source : %1$s</string>
+    <string name="rec_search_in">Rechercher dans</string>
+    <string name="rec_sources_summary">La source propre à chaque entrée</string>
+    <string name="rec_trackers_summary">Vos services de suivi connectés</string>
+    <string name="total_views">Nombre total de vues</string>
+    <string name="total_downloads">Nombre total de téléchargements</string>
 </resources>

@@ -70,4 +70,19 @@
         <item quantity="many">%d de filas</item>
         <item quantity="other">%d filas</item>
     </plurals>
+    <plurals name="num_favorites">
+        <item quantity="one">%1$s favorito</item>
+        <item quantity="many">%1$s favoritos</item>
+        <item quantity="other">%1$s favoritos</item>
+    </plurals>
+    <plurals name="num_views">
+        <item quantity="one">%1$s vista</item>
+        <item quantity="many">%1$s vistas</item>
+        <item quantity="other">%1$s vistas</item>
+    </plurals>
+    <plurals name="rec_selected_entries">
+        <item quantity="one">Para %d entrada seleccionada</item>
+        <item quantity="many">Para %d entradas seleccionadas</item>
+        <item quantity="other">Para %d entradas seleccionadas</item>
+    </plurals>
 </resources>
