@@ -592,4 +592,18 @@
     <string name="merge_dedupe_highest_summary">Ipakita lamang ang mga kabanata ng lahok na may pinakamataas na bilang ng kabanata.</string>
     <string name="merge_info_source">Impo ng source</string>
     <string name="merge_drag_to_set_priority">I-drag upang itakda ang prayoridad</string>
+    <string name="pref_sync_use_extra_headers">Gumamit ng mga karagdagang header</string>
+    <string name="pref_sync_extra_headers">Mga karagdagang header</string>
+    <string name="pref_sync_extra_headers_summ">Ilagay ang mga proxy header bilang \"Name: value\", na pinaghihiwalay ng kuwit. Hindi maaaring maglaman ng kuwit ang mga value</string>
+    <string name="saved_searches_manage">Pamahalaan ang mga naka-save na paghahanap</string>
+    <string name="save_search_rename">Palitan ang pangalan</string>
+    <string name="save_search_update">I-update ang mga filter</string>
+    <string name="save_search_update_message">Ia-update nito ang query at mga filter ng naka-save na paghahanap.</string>
+    <string name="save_search_add_to_feed">Idagdag sa feed</string>
+    <string name="save_search_reorder">Muling ayusin</string>
+    <string name="save_search_reorder_done">Tapos</string>
+    <string name="source_categories">Mga kategorya ng source</string>
+    <string name="pref_source_category_counts">Ipakita ang mga bilang ng mga source sa mga kategorya</string>
+    <string name="pref_source_category_counts_summary">Ipakita ang mga bilang ng mga source sa kada header ng kategorya</string>
+    <string name="add_category_hint">Bagong pangalan ng kategorya</string>
 </resources>
